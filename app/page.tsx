@@ -4,22 +4,31 @@ import { useEffect, useRef, useState } from 'react';
 import {
   Activity,
   ArrowRight,
+  BadgeCheck,
   Bell,
   BrainCircuit,
   CalendarDays,
+  Camera,
   Check,
   ChevronRight,
   ClipboardCheck,
   Clock3,
+  CreditCard,
   FileCheck2,
+  Hand,
   HeartPulse,
+  IdCard,
   LayoutDashboard,
+  LockKeyhole,
   MessageCircle,
   MoreHorizontal,
+  PhoneCall,
+  Play,
   Search,
   ShieldCheck,
   Sparkles,
   Stethoscope,
+  UserCheck,
   UserRound,
   UsersRound,
   Video,
@@ -36,6 +45,16 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
 import {
   Sidebar,
   SidebarContent,
@@ -203,6 +222,27 @@ function PatientPanel() {
   );
 }
 
+function SchedulePanel() {
+  return (
+    <Card className="schedule-card">
+      <CardHeader>
+        <div><CardTitle className="text-lg font-semibold">Connected visit</CardTitle><CardDescription>One visit, one reminder trail, one clinical record</CardDescription></div>
+        <CardAction><Badge className="status-badge status-green">Confirmed</Badge></CardAction>
+      </CardHeader>
+      <CardContent>
+        <div className="schedule-row">
+          <div className="schedule-time"><strong>2:30</strong><span>PM</span></div>
+          <div className="min-w-0 flex-1"><strong>Jordan Ellis · Guided evaluation</strong><span>Patient + delegated caregiver + care team</span></div>
+          <Button className="rounded-xl bg-slate-950 text-white hover:bg-slate-800"><Video data-icon="inline-start" /> Open visit</Button>
+        </div>
+        <div className="delivery-strip">
+          <span><Check /> Patient SMS delivered</span><span><Check /> Caregiver email delivered</span><span><CalendarDays /> Follow-up held for Oct 1</span>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
 function AdminDashboard() {
   return (
     <SidebarProvider>
@@ -226,6 +266,7 @@ function AdminDashboard() {
           <section className="dashboard-grid">
             <div className="space-y-4">
               <PatientPanel />
+              <SchedulePanel />
               <Card className="trend-card">
                 <CardHeader>
                   <div><CardTitle className="text-lg font-semibold">Comparable mobility trend</CardTitle><CardDescription>Timed Up and Go · matched procedure and assistive device</CardDescription></div>
@@ -250,6 +291,7 @@ function AdminDashboard() {
                   <div className="muse-stat"><div><span>Day 10</span><strong>Received</strong></div><Badge className="status-badge status-green">Usable</Badge></div>
                   <div className="muse-stat"><div><span>Day 20</span><strong>Received</strong></div><Badge className="status-badge status-amber">Review</Badge></div>
                   <div className="mt-4 rounded-xl bg-violet-50 p-3 text-[13px] leading-5 text-violet-900">Signal files are stored as evidence. The provider reviews quality and meaning.</div>
+                  <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-[12px] leading-5 text-amber-900"><strong>Muse status:</strong> adjunct evidence in this design. Confirm medical-device and commercial licensing requirements before using it for a Medicare monitoring claim.</div>
                 </CardContent>
               </Card>
             </aside>
@@ -284,6 +326,60 @@ const patientTasks = [
   { title: 'Medication check-in', note: 'Record today’s clinician-directed dose', icon: ClipboardCheck },
   { title: 'Symptoms & notes', note: 'Tell your care team how you feel', icon: MessageCircle },
 ];
+
+const exerciseModules = [
+  { title: 'Face & mouth', note: 'Seated · specialist-approved plan', icon: UserRound, tone: 'cyan' },
+  { title: 'Hands', note: 'Fine motor · 8 of 10 reps', icon: Hand, tone: 'violet' },
+  { title: 'Seated coordination', note: 'Caregiver nearby', icon: Activity, tone: 'blue' },
+  { title: 'Gait & walk', note: 'Live supervision required', icon: UsersRound, tone: 'amber' },
+];
+
+function VisitDialog() {
+  return (
+    <Dialog>
+      <DialogTrigger render={<button className="appointment-card w-full text-left" />}>
+        <div className="appointment-icon"><Video /></div><div className="flex-1"><span>Guided evaluation</span><strong>Today at 2:30 PM</strong><small>Dr. Rivera’s care team · 20 min</small></div><div className="flex size-9 items-center justify-center rounded-full bg-slate-950 text-white"><ChevronRight className="size-4" /></div>
+      </DialogTrigger>
+      <DialogContent className="visit-dialog sm:max-w-md">
+        <DialogHeader>
+          <div className="visit-icon"><Video /></div>
+          <DialogTitle className="text-xl">Ready for your connected visit?</DialogTitle>
+          <DialogDescription>Your camera and microphone will start only after you join. Confirm your location and support first.</DialogDescription>
+        </DialogHeader>
+        <div className="visit-checks">
+          <span><Check /> Jordan’s identity verified</span>
+          <span><UserCheck /> Maria is the verified caregiver</span>
+          <span><ShieldCheck /> Support person is present</span>
+          <span><Camera /> Camera shows the full movement area</span>
+        </div>
+        <div className="rounded-xl bg-amber-50 p-3 text-xs leading-5 text-amber-900">If you feel unsteady, have new severe symptoms, or the space is unsafe, stop and call the care team.</div>
+        <DialogFooter>
+          <DialogClose render={<Button variant="outline" />}>Not ready</DialogClose>
+          <Button className="bg-slate-950 text-white hover:bg-slate-800"><Video data-icon="inline-start" /> Join secure visit</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function ExerciseModules() {
+  return (
+    <section className="exercise-section">
+      <div className="section-row"><h2>Your exercises</h2><span>Chosen by care team</span></div>
+      <div className="exercise-grid">
+        {exerciseModules.map((module, index) => <button key={module.title} className="exercise-module">
+          <span className={`exercise-icon exercise-${module.tone}`}><module.icon /></span>
+          <span className="min-w-0 flex-1 text-left"><strong>{module.title}</strong><small>{module.note}</small></span>
+          {index === 0 ? <span className="next-label">Start</span> : <ChevronRight />}
+        </button>)}
+      </div>
+      <div className="camera-guide">
+        <div className="camera-preview"><Camera /><span>Whole body in frame</span><div className="frame-person" /></div>
+        <div className="camera-copy"><p className="eyebrow">Before movement</p><strong>Place the phone on a stable stand</strong><span>Or ask your caregiver to hold it from a safe position. Clear the floor, use the approved aid, and keep the red stop button visible.</span><div className="rep-meter"><span>Example count</span><strong>8 / 10</strong><Badge className="status-badge status-green">Framing usable</Badge></div></div>
+      </div>
+    </section>
+  );
+}
 
 function PatientPhone() {
   const [completed, setCompleted] = useState<number[]>([0]);
@@ -329,6 +425,7 @@ function PatientPhone() {
         </header>
         <main className="phone-content">
           <div className="flex items-start justify-between gap-3"><div><p className="eyebrow">Thursday, September 10</p><h1>Good morning, Jordan</h1><p className="mt-1 text-[15px] text-slate-500">Your care team prepared today’s check-in.</p></div><Badge className="status-badge status-blue">Day 24</Badge></div>
+          <div className="access-strip"><LockKeyhole /><div><strong>Signed in as Jordan</strong><span>Passkey on this device · session expires</span></div><Badge className="status-badge status-green">Maria can help</Badge></div>
           <section className="today-card" id="patient-progress">
             <div className="flex items-center justify-between gap-3"><div><p className="eyebrow text-cyan-100">Today’s plan</p><h2>{completed.length} of {patientTasks.length} complete</h2></div><div className="day-orbit"><span>24</span><small>/27</small></div></div>
             <Progress value={(completed.length / patientTasks.length) * 100} className="patient-progress" />
@@ -345,7 +442,8 @@ function PatientPhone() {
               </button>;
             })}</div>
           </section>
-          <section className="appointment-card" id="patient-messages"><div className="appointment-icon"><Video /></div><div className="flex-1"><span>Guided evaluation</span><strong>Today at 2:30 PM</strong><small>Dr. Rivera’s care team · 20 min</small></div><div className="flex size-9 items-center justify-center rounded-full bg-slate-950 text-white"><ChevronRight className="size-4" /></div></section>
+          <ExerciseModules />
+          <section id="patient-messages"><VisitDialog /></section>
         </main>
         <nav className="phone-nav" aria-label="Patient navigation"><button className="active" onClick={() => document.getElementById('patient-today')?.scrollIntoView({ behavior: 'smooth' })}><HeartPulse /><span>Today</span></button><button onClick={() => document.getElementById('patient-progress')?.scrollIntoView({ behavior: 'smooth' })}><Activity /><span>Progress</span></button><button onClick={() => document.getElementById('patient-messages')?.scrollIntoView({ behavior: 'smooth' })}><MessageCircle /><span>Messages</span></button><button onClick={() => document.getElementById('patient-profile')?.scrollIntoView({ behavior: 'smooth' })}><UserRound /><span>Profile</span></button></nav>
       </div>
@@ -360,12 +458,98 @@ function PatientPhone() {
   );
 }
 
+const enrollmentSteps = [
+  { label: 'Identity', note: 'Patient + caregiver', icon: IdCard, state: 'done' },
+  { label: 'Eligibility', note: '270/271 response', icon: CreditCard, state: 'done' },
+  { label: 'Consent', note: 'Monitoring + telehealth', icon: FileCheck2, state: 'done' },
+  { label: 'Baseline', note: 'Measures + devices', icon: ClipboardCheck, state: 'active' },
+  { label: 'Daily plan', note: 'Exercises + check-ins', icon: Activity, state: 'next' },
+  { label: 'Review', note: 'Visits + follow-up', icon: Stethoscope, state: 'next' },
+];
+
+const readinessItems = [
+  { title: 'HIPAA program', detail: 'BAAs, risk analysis, role access, audit trail and incident response', status: 'Required', tone: 'amber' },
+  { title: 'Monitoring pathway', detail: 'Choose RPM, RTM or clinical-only per patient; document days, time and communication', status: 'Coding review', tone: 'blue' },
+  { title: 'Device qualification', detail: 'Muse is adjunct evidence here; use an appropriate connected medical device for a billed pathway', status: 'Open', tone: 'amber' },
+  { title: 'Accessible experience', detail: 'Large targets, plain language, captions, keyboard support and WCAG 2.1 AA target', status: 'Design target', tone: 'green' },
+];
+
+function CareJourney() {
+  return (
+    <div className="journey-view">
+      <header className="journey-header">
+        <div className="flex items-center gap-3"><BrandMark /><div><strong>Remote Wellness</strong><span>Enrollment and care delivery blueprint</span></div></div>
+        <Badge variant="outline" className="synthetic-badge">Design prototype · not billing approval</Badge>
+      </header>
+      <main className="journey-main">
+        <div className="journey-hero">
+          <div><p className="eyebrow">Doctor’s office workflow</p><h1>From referral to a reviewable clinical record.</h1><p>Each patient enters through verified access, insurance eligibility, consent, and a provider-approved baseline before any remote exercise or monitoring begins.</p></div>
+          <div className="secure-summary"><LockKeyhole /><div><strong>Persistent record, controlled access</strong><span>Clinical data is retained by policy. Patient and caregiver use separate accounts, revocable access, session expiry, and an audit trail.</span></div></div>
+        </div>
+
+        <section className="enrollment-rail" aria-label="Enrollment and care journey">
+          {enrollmentSteps.map((step, index) => <div className={`enrollment-step step-${step.state}`} key={step.label}>
+            <div className="step-top"><span className="step-number">{step.state === 'done' ? <Check /> : index + 1}</span><step.icon /></div>
+            <strong>{step.label}</strong><small>{step.note}</small>
+          </div>)}
+        </section>
+
+        <section className="journey-grid">
+          <Card className="intake-card">
+            <CardHeader><div><CardTitle className="text-xl font-semibold">Jordan Ellis · intake gates</CardTitle><CardDescription>Complete before the 27-day monitoring plan is activated</CardDescription></div><CardAction><Badge className="status-badge status-amber">Baseline in progress</Badge></CardAction></CardHeader>
+            <CardContent className="gate-list">
+              <div className="gate-row"><span className="gate-icon done"><UserCheck /></span><div><strong>Identity and delegated caregiver</strong><small>Jordan verified · Maria Ellis authority verified · separate credentials issued</small></div><Badge className="status-badge status-green">Complete</Badge></div>
+              <div className="gate-row"><span className="gate-icon done"><CreditCard /></span><div><strong>Insurance eligibility</strong><small>Electronic 270/271 response received · benefits require office review</small></div><Badge className="status-badge status-green">Received</Badge></div>
+              <div className="eligibility-note"><ShieldCheck /><span>Eligibility is not a guarantee of coverage or payment. The office confirms medical necessity, coverage, coding, frequency, and documentation.</span></div>
+              <div className="gate-row"><span className="gate-icon done"><FileCheck2 /></span><div><strong>Consent and safety contacts</strong><small>Monitoring consent · telehealth consent · current location · emergency contact</small></div><Badge className="status-badge status-green">Signed</Badge></div>
+              <div className="gate-row"><span className="gate-icon active"><ClipboardCheck /></span><div><strong>Provider-selected baseline</strong><small>SARA · 10-meter walk · Timed Up and Go · falls · speech/swallow screen · Muse file</small></div><Badge className="status-badge status-blue">4 of 6</Badge></div>
+              <div className="gate-row"><span className="gate-icon"><BadgeCheck /></span><div><strong>Clinical activation</strong><small>Responsible clinician signs the plan and supervision requirements</small></div><Badge variant="outline">Locked</Badge></div>
+            </CardContent>
+          </Card>
+
+          <Card className="pathway-card">
+            <CardHeader><CardTitle className="text-xl font-semibold">Monitoring pathway</CardTitle><CardDescription>Selected per patient after clinical and coding review</CardDescription></CardHeader>
+            <CardContent>
+              <div className="pathway-option selected"><div><span>RTM candidate</span><strong>Exercise adherence and response</strong><small>Connected-device rules, data days, treatment-management time and required communication must be met.</small></div><Badge className="status-badge status-blue">Review</Badge></div>
+              <div className="pathway-option"><div><span>RPM candidate</span><strong>Physiologic data</strong><small>Requires an internet-connected device that meets the FDA medical-device definition and automatically transmits data.</small></div><Badge variant="outline">Device needed</Badge></div>
+              <div className="pathway-option"><div><span>Clinical monitoring</span><strong>Evidence without a monitoring claim</strong><small>Muse files, questionnaires, telehealth and functional tests may still support care when documented appropriately.</small></div><Badge className="status-badge status-green">Available</Badge></div>
+            </CardContent>
+          </Card>
+        </section>
+
+        <section className="journey-grid lower-grid">
+          <Card>
+            <CardHeader><CardTitle className="text-xl font-semibold">Daily care loop</CardTitle><CardDescription>Designed for patient or caregiver operation on phone, tablet, or computer</CardDescription></CardHeader>
+            <CardContent className="care-loop">
+              <div><span><ShieldCheck /></span><strong>1. Safety gate</strong><small>Location, symptoms, clear space, support person and approved aid</small></div>
+              <ArrowRight />
+              <div><span><Camera /></span><strong>2. Guided task</strong><small>Camera setup, spoken instructions, visible stop control and live escalation</small></div>
+              <ArrowRight />
+              <div><span><BrainCircuit /></span><strong>3. Evidence</strong><small>Device source, test conditions, counts, quality and algorithm uncertainty</small></div>
+              <ArrowRight />
+              <div><span><Stethoscope /></span><strong>4. Clinical review</strong><small>Exceptions first, note approval, reminder and next appointment</small></div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader><CardTitle className="text-xl font-semibold">Readiness before launch</CardTitle><CardDescription>A compliance target is a workstream, not a label on the app</CardDescription></CardHeader>
+            <CardContent className="readiness-list">
+              {readinessItems.map(item => <div key={item.title}><span className="readiness-check"><Check /></span><div><strong>{item.title}</strong><small>{item.detail}</small></div><Badge className={`status-badge status-${item.tone}`}>{item.status}</Badge></div>)}
+            </CardContent>
+          </Card>
+        </section>
+      </main>
+    </div>
+  );
+}
+
 export default function Home() {
   return (
     <Tabs defaultValue="clinic" className="min-h-svh gap-0 bg-[#f4f7f9]">
-      <div className="view-switcher-wrap"><TabsList className="view-switcher"><TabsTrigger value="clinic"><Stethoscope /> Clinic view</TabsTrigger><TabsTrigger value="patient"><UserRound /> Patient phone</TabsTrigger></TabsList></div>
+      <div className="view-switcher-wrap"><TabsList className="view-switcher"><TabsTrigger value="clinic"><Stethoscope /> Clinic view</TabsTrigger><TabsTrigger value="patient"><UserRound /> Patient phone</TabsTrigger><TabsTrigger value="journey"><FileCheck2 /> Care journey</TabsTrigger></TabsList></div>
       <TabsContent value="clinic" className="min-h-svh"><AdminDashboard /></TabsContent>
       <TabsContent value="patient" className="min-h-svh"><PatientPhone /></TabsContent>
+      <TabsContent value="journey" className="min-h-svh"><CareJourney /></TabsContent>
     </Tabs>
   );
 }
