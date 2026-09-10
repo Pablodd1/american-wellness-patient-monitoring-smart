@@ -13,9 +13,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'Remote Wellness Monitoring',
+  title: 'American Wellness Patient Monitoring Smart',
   description:
-    'Responsive patient and clinical operations prototype for supervised remote neurological monitoring.',
+    'Patient, caregiver, and clinical operations prototype for supervised remote monitoring.',
 };
 
 export default function RootLayout({

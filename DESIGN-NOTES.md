@@ -1,4 +1,4 @@
-# Remote Wellness Monitoring — UI/UX direction
+# American Wellness Patient Monitoring Smart — UI/UX direction
 
 ## Product shape
 
@@ -32,6 +32,11 @@ All names and measurements in the prototype are synthetic. Muse files are presen
 - [HHS HIPAA and cloud computing](https://www.hhs.gov/hipaa/for-professionals/special-topics/health-information-technology/cloud-computing/index.html)
 - [CMS eligibility transaction](https://www.cms.gov/priorities/key-initiatives/burden-reduction/administrative-simplification/transactions/health-plan-eligibility-benefit-inquiry-response)
 - [Muse legal notice](https://choosemuse.com/pages/legal)
+- [Google MediaPipe Pose Landmarker for Web](https://developers.google.com/edge/mediapipe/solutions/vision/pose_landmarker/web_js)
+- [Google MediaPipe Hand Landmarker for Web](https://developers.google.com/edge/mediapipe/solutions/vision/hand_landmarker/web_js)
+- [Google MediaPipe Face Landmarker for Web](https://developers.google.com/edge/mediapipe/solutions/vision/face_landmarker/web_js)
+- [AWS HIPAA Eligible Services](https://aws.amazon.com/compliance/hipaa-eligible-services-reference/)
+- [OpenAI API model catalog](https://developers.openai.com/api/docs/models)
 
 ## Consolidated care flow
 

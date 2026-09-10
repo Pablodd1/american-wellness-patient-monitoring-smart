@@ -13,7 +13,10 @@ import {
   ChevronRight,
   ClipboardCheck,
   Clock3,
+  Cloud,
+  Code2,
   CreditCard,
+  Database,
   FileCheck2,
   Hand,
   HeartPulse,
@@ -22,8 +25,6 @@ import {
   LockKeyhole,
   MessageCircle,
   MoreHorizontal,
-  PhoneCall,
-  Play,
   Search,
   ShieldCheck,
   Sparkles,
@@ -114,8 +115,8 @@ function ClinicSidebar() {
         <div className="flex items-center gap-3">
           <BrandMark />
           <div>
-            <p className="text-[15px] font-semibold leading-tight text-white">Remote Wellness</p>
-            <p className="mt-0.5 text-xs text-slate-400">Clinical workspace</p>
+            <p className="text-[15px] font-semibold leading-tight text-white">American Wellness</p>
+            <p className="mt-0.5 text-xs text-slate-400">Patient Monitoring Smart</p>
           </div>
         </div>
       </SidebarHeader>
@@ -420,7 +421,7 @@ function PatientPhone() {
     <div className="patient-view">
       <div className="phone-shell" id="patient-today">
         <header className="phone-header" id="patient-profile">
-          <div className="flex items-center gap-3"><BrandMark /><div><strong>Remote Wellness</strong><span>Connected to your care team</span></div></div>
+          <div className="flex items-center gap-3"><BrandMark /><div><strong>American Wellness</strong><span>Patient Monitoring Smart · care team connected</span></div></div>
           <button onClick={() => document.getElementById('patient-profile')?.scrollIntoView({ behavior: 'smooth' })} aria-label="Open profile" className="phone-avatar">JE</button>
         </header>
         <main className="phone-content">
@@ -478,7 +479,7 @@ function CareJourney() {
   return (
     <div className="journey-view">
       <header className="journey-header">
-        <div className="flex items-center gap-3"><BrandMark /><div><strong>Remote Wellness</strong><span>Enrollment and care delivery blueprint</span></div></div>
+        <div className="flex items-center gap-3"><BrandMark /><div><strong>American Wellness Patient Monitoring Smart</strong><span>Enrollment and care delivery blueprint</span></div></div>
         <Badge variant="outline" className="synthetic-badge">Design prototype · not billing approval</Badge>
       </header>
       <main className="journey-main">
@@ -543,13 +544,80 @@ function CareJourney() {
   );
 }
 
+const modelLayers = [
+  { label: 'Movement vision', title: 'MediaPipe Pose + Hand + Face', detail: 'Runs on the patient device for framing, landmarks and rep candidates. Raw camera video stays local by default.', icon: Camera, tone: 'cyan' },
+  { label: 'Clinical metrics', title: 'Versioned rules engine', detail: 'Converts landmarks into protocol-specific angles, timing, counts and quality flags only after clinical validation.', icon: Activity, tone: 'blue' },
+  { label: 'Care assistant', title: 'OpenAI with human review', detail: 'Terra for routine explanations and drafts; Astra for complex provider summaries. PHI requires an approved BAA configuration.', icon: BrainCircuit, tone: 'violet' },
+  { label: 'Billing logic', title: 'Deterministic evidence engine', detail: 'Counts qualifying days, minutes and communication events against a dated CMS rule set. It never lets a language model approve a claim.', icon: FileCheck2, tone: 'amber' },
+];
+
+const systemLayers = [
+  { title: 'One TypeScript monorepo', detail: 'Patient PWA, caregiver access, clinic portal, API, background workers and shared clinical/billing schemas.', icon: Code2 },
+  { title: 'HIPAA-eligible AWS account', detail: 'CloudFront/WAF, Cognito, API Gateway, ECS Fargate, Aurora PostgreSQL, S3, KMS, SQS/EventBridge and Chime SDK under an AWS BAA.', icon: Cloud },
+  { title: 'Clinical source of truth', detail: 'PostgreSQL stores identity links, consent, care plans, measurements, staff time, communications, claims and an immutable audit trail.', icon: Database },
+  { title: 'Portable integrations', detail: 'FHIR R4 adapters for EHR exchange, X12 270/271 for eligibility, clearinghouse export for claims and vendor adapters for devices and reminders.', icon: ArrowRight },
+];
+
+const releaseGates = [
+  ['01', 'Clinical', 'Protocol version, safety rules and escalation path signed by the responsible clinician.'],
+  ['02', 'Device', 'Automatic transmission, provenance, clock accuracy, offline recovery and device qualification verified.'],
+  ['03', 'Billing', 'Every claimed day, minute and required communication reconstructs from an auditable event ledger.'],
+  ['04', 'Security', 'BAAs, threat model, access review, encryption, audit alerts, backup restore and incident drill complete.'],
+  ['05', 'Experience', 'Patient, caregiver and staff journeys pass accessibility, usability and failure-recovery testing.'],
+  ['06', 'Operations', 'Monitoring queues, reminder failures, missed readings, claim denials and service health have named owners.'],
+];
+
+function BuildPlan() {
+  return (
+    <div className="build-view">
+      <header className="journey-header">
+        <div className="flex items-center gap-3"><BrandMark /><div><strong>American Wellness Patient Monitoring Smart</strong><span>Production architecture and launch plan</span></div></div>
+        <Badge variant="outline" className="synthetic-badge">Architecture decision record · v1</Badge>
+      </header>
+      <main className="build-main">
+        <section className="build-hero">
+          <div><p className="eyebrow">Independent cloud product</p><h1>One clinical event pipeline from camera to claim.</h1><p>The application runs online without an office computer. It captures evidence once, preserves its source, and reuses the same verified events for care, monitoring, documentation, and billing review.</p></div>
+          <div className="rule-lock"><ShieldCheck /><div><strong>Standing release rule</strong><span>No billing-related feature ships until the current CMS guidance is checked and each requirement is represented in data, workflow, evidence, and testing.</span></div></div>
+        </section>
+
+        <section className="model-grid" aria-label="Model architecture">
+          {modelLayers.map(layer => <Card key={layer.label} className="model-card"><CardContent><span className={`metric-icon metric-icon-${layer.tone}`}><layer.icon /></span><p>{layer.label}</p><h2>{layer.title}</h2><span>{layer.detail}</span></CardContent></Card>)}
+        </section>
+
+        <section className="build-grid">
+          <Card className="system-card">
+            <CardHeader><CardTitle className="text-xl font-semibold">Code and cloud structure</CardTitle><CardDescription>Designed to scale from pilot office to multiple clinical organizations</CardDescription></CardHeader>
+            <CardContent className="system-list">{systemLayers.map(layer => <div key={layer.title}><span><layer.icon /></span><div><strong>{layer.title}</strong><small>{layer.detail}</small></div></div>)}</CardContent>
+          </Card>
+          <Card className="memory-card">
+            <CardHeader><CardTitle className="text-xl font-semibold">Permanent clinical memory</CardTitle><CardDescription>Durable records with controlled retention and access</CardDescription></CardHeader>
+            <CardContent>
+              <div className="memory-flow"><span>Patient</span><ArrowRight /><span>Care episode</span><ArrowRight /><span>Event ledger</span><ArrowRight /><span>Signed record</span></div>
+              <div className="memory-list">
+                <span><Check /> Patient and caregiver grants</span><span><Check /> Consent and eligibility response</span><span><Check /> Protocol and assignment versions</span><span><Check /> Device readings and quality</span><span><Check /> Reminder delivery and preference</span><span><Check /> Visits and interactive communication</span><span><Check /> Staff time and billing periods</span><span><Check /> Audit, amendments and signatures</span>
+              </div>
+              <p className="memory-note">Raw exercise video is not retained by default. Store derived metrics and quality evidence; retain clips only when the care plan, consent and retention policy require them.</p>
+            </CardContent>
+          </Card>
+        </section>
+
+        <Card className="pipeline-card">
+          <CardHeader><CardTitle className="text-xl font-semibold">Launch pipeline and test gates</CardTitle><CardDescription>A release must pass all six gates before real patients or claims are enabled</CardDescription></CardHeader>
+          <CardContent className="release-grid">{releaseGates.map(([number,title,detail]) => <div key={number}><span>{number}</span><strong>{title}</strong><small>{detail}</small></div>)}</CardContent>
+        </Card>
+      </main>
+    </div>
+  );
+}
+
 export default function Home() {
   return (
     <Tabs defaultValue="clinic" className="min-h-svh gap-0 bg-[#f4f7f9]">
-      <div className="view-switcher-wrap"><TabsList className="view-switcher"><TabsTrigger value="clinic"><Stethoscope /> Clinic view</TabsTrigger><TabsTrigger value="patient"><UserRound /> Patient phone</TabsTrigger><TabsTrigger value="journey"><FileCheck2 /> Care journey</TabsTrigger></TabsList></div>
+      <div className="view-switcher-wrap"><TabsList className="view-switcher"><TabsTrigger value="clinic"><Stethoscope /> Clinic</TabsTrigger><TabsTrigger value="patient"><UserRound /> Patient</TabsTrigger><TabsTrigger value="journey"><FileCheck2 /> Care journey</TabsTrigger><TabsTrigger value="build"><Code2 /> Build plan</TabsTrigger></TabsList></div>
       <TabsContent value="clinic" className="min-h-svh"><AdminDashboard /></TabsContent>
       <TabsContent value="patient" className="min-h-svh"><PatientPhone /></TabsContent>
       <TabsContent value="journey" className="min-h-svh"><CareJourney /></TabsContent>
+      <TabsContent value="build" className="min-h-svh"><BuildPlan /></TabsContent>
     </Tabs>
   );
 }
