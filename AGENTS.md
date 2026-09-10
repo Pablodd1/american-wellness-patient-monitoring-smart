@@ -30,6 +30,11 @@ Do not describe the product, a device, a communication, or a claim as compliant,
 - Every exercise or assessment is clinician assigned, versioned, and linked to safety criteria, permitted supervision, camera/device requirements, stop conditions, and escalation instructions.
 - Computer vision may suggest framing, landmarks, repetitions, timing, and quality. It does not diagnose, prescribe, determine medical necessity, or interpret treatment effect without clinician review.
 - Preserve source, timestamp, device, protocol version, test conditions, algorithm version, confidence/quality, manual corrections, and reviewer identity for every measurement.
+- Never describe an AI agent as a doctor, specialist, or substitute for licensed clinical judgment. Clinical intelligence must be grounded in a specialist-approved, versioned knowledge release and evaluated for the intended population and use.
+- Use a dual-review pattern for AI-assisted interpretation: Agent A creates a structured evidence-linked synthesis; Agent B performs an independent blinded assessment and then checks Agent A for unsupported claims, contradictions, missing red flags, and source mismatch. Agreement still requires clinician review. Disagreement, low confidence, missing data, or safety signals always route to a qualified specialist.
+- Do not infer cognition, mental state, emotion, pain credibility, motivation, adherence intent, or diagnosis from facial appearance, voice, or body movement. Use validated assessments, patient report, and clinician evaluation for those questions.
+- Separate landmark detection, deterministic feature calculation, clinical interpretation, and clinical decision. Each layer has its own version, validation evidence, failure modes, and acceptance threshold.
+- Clinical validation must include representative participants, patient-level independent test sets, local acceptance testing, subgroup performance, failure-to-measure rates, comparison with specialist reference ratings, and prospective silent-mode evaluation before live use.
 
 ## Privacy, security, and access
 
@@ -41,4 +46,3 @@ Do not describe the product, a device, a communication, or a claim as compliant,
 ## Product identity
 
 The product name is **American Wellness Patient Monitoring Smart**. The user-facing experience must remain accessible to patients with cognitive, motor, vision, hearing, or speech limitations and to their caregivers on phones, tablets, and computers.
-

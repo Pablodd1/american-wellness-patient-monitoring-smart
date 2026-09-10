@@ -551,6 +551,13 @@ const modelLayers = [
   { label: 'Billing logic', title: 'Deterministic evidence engine', detail: 'Counts qualifying days, minutes and communication events against a dated CMS rule set. It never lets a language model approve a claim.', icon: FileCheck2, tone: 'amber' },
 ];
 
+const clinicalSignals = [
+  { title: 'Gait & stance', signal: 'Speed, step timing, width, lateral variability, trunk sway, turns and support use', icon: UsersRound },
+  { title: 'Upper limbs', signal: 'Trajectory, endpoint error proxy, timing, smoothness and oscillation', icon: Hand },
+  { title: 'Face & speech', signal: 'Visible mouth movement plus separate SLP-approved acoustic features', icon: UserRound },
+  { title: 'Safety & quality', signal: 'Framing, occlusion, lighting, camera motion, instability and task interruption', icon: ShieldCheck },
+];
+
 const systemLayers = [
   { title: 'One TypeScript monorepo', detail: 'Patient PWA, caregiver access, clinic portal, API, background workers and shared clinical/billing schemas.', icon: Code2 },
   { title: 'HIPAA-eligible AWS account', detail: 'CloudFront/WAF, Cognito, API Gateway, ECS Fargate, Aurora PostgreSQL, S3, KMS, SQS/EventBridge and Chime SDK under an AWS BAA.', icon: Cloud },
@@ -559,12 +566,14 @@ const systemLayers = [
 ];
 
 const releaseGates = [
-  ['01', 'Clinical', 'Protocol version, safety rules and escalation path signed by the responsible clinician.'],
-  ['02', 'Device', 'Automatic transmission, provenance, clock accuracy, offline recovery and device qualification verified.'],
-  ['03', 'Billing', 'Every claimed day, minute and required communication reconstructs from an auditable event ledger.'],
-  ['04', 'Security', 'BAAs, threat model, access review, encryption, audit alerts, backup restore and incident drill complete.'],
-  ['05', 'Experience', 'Patient, caregiver and staff journeys pass accessibility, usability and failure-recovery testing.'],
-  ['06', 'Operations', 'Monitoring queues, reminder failures, missed readings, claim denials and service health have named owners.'],
+  ['01', 'Clinical', 'Protocol, specialist knowledge, safety rules and escalation path approved by the responsible clinicians.'],
+  ['02', 'Vision', 'Representative data, independent test sets, reference ratings, failure rates and subgroup accuracy pass.'],
+  ['03', 'Device', 'Transmission, provenance, clock accuracy, offline recovery and device qualification verified.'],
+  ['04', 'Billing', 'Every claimed day, minute and required communication reconstructs from an auditable event ledger.'],
+  ['05', 'Security', 'BAAs, threat model, access review, encryption, backup restore and incident drill complete.'],
+  ['06', 'Human-AI', 'Silent-mode and live studies measure specialist accuracy, overrides, bias, safety and workflow effects.'],
+  ['07', 'Experience', 'Patient, caregiver and staff journeys pass accessibility, usability and recovery testing.'],
+  ['08', 'Operations', 'Drift, queues, missed readings, reminders, denials and service health have named owners.'],
 ];
 
 function BuildPlan() {
@@ -582,6 +591,24 @@ function BuildPlan() {
 
         <section className="model-grid" aria-label="Model architecture">
           {modelLayers.map(layer => <Card key={layer.label} className="model-card"><CardContent><span className={`metric-icon metric-icon-${layer.tone}`}><layer.icon /></span><p>{layer.label}</p><h2>{layer.title}</h2><span>{layer.detail}</span></CardContent></Card>)}
+        </section>
+
+        <section className="clinical-ai-grid">
+          <Card className="dual-card">
+            <CardHeader><div><CardTitle className="text-xl font-semibold">Independent dual-agent clinical review</CardTitle><CardDescription>Agreement supports review; disagreement increases human review</CardDescription></div><CardAction><Badge className="status-badge status-violet">Human signs</Badge></CardAction></CardHeader>
+            <CardContent>
+              <div className="dual-flow">
+                <div><span className="dual-number">A</span><strong>Clinical synthesis</strong><small>Approved measurements + protocol + cited specialist knowledge</small></div><ArrowRight />
+                <div><span className="dual-number alt">B</span><strong>Blinded verification</strong><small>Independent reading before checking Agent A for contradictions</small></div><ArrowRight />
+                <div><span className="dual-number human"><Stethoscope /></span><strong>Specialist adjudication</strong><small>Both outputs, source evidence, quality and disagreement</small></div>
+              </div>
+              <div className="dual-rule"><ShieldCheck /><span>Low quality, missing citations, prohibited inferences, red flags or clinically meaningful disagreement always block automatic approval.</span></div>
+            </CardContent>
+          </Card>
+          <Card className="signal-card">
+            <CardHeader><CardTitle className="text-xl font-semibold">What computer vision may observe</CardTitle><CardDescription>Task-specific signals—not diagnosis, cognition or emotion</CardDescription></CardHeader>
+            <CardContent className="signal-list">{clinicalSignals.map(item => <div key={item.title}><span><item.icon /></span><div><strong>{item.title}</strong><small>{item.signal}</small></div></div>)}</CardContent>
+          </Card>
         </section>
 
         <section className="build-grid">
@@ -602,7 +629,7 @@ function BuildPlan() {
         </section>
 
         <Card className="pipeline-card">
-          <CardHeader><CardTitle className="text-xl font-semibold">Launch pipeline and test gates</CardTitle><CardDescription>A release must pass all six gates before real patients or claims are enabled</CardDescription></CardHeader>
+          <CardHeader><CardTitle className="text-xl font-semibold">Launch pipeline and test gates</CardTitle><CardDescription>A release must pass all eight gates before real patients or claims are enabled</CardDescription></CardHeader>
           <CardContent className="release-grid">{releaseGates.map(([number,title,detail]) => <div key={number}><span>{number}</span><strong>{title}</strong><small>{detail}</small></div>)}</CardContent>
         </Card>
       </main>

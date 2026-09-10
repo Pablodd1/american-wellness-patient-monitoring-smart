@@ -53,9 +53,20 @@ docs/
 | Counts and metrics | Deterministic, versioned TypeScript/WASM rules | Repetitions, duration, angles, cadence and quality | Clinically validated per device, task and population |
 | Routine language | `gpt-5.6-terra` through the Responses API | Plain-language instructions and draft summaries | PHI only under an applicable OpenAI BAA and eligible retention configuration |
 | Complex review | `gpt-6-astra` through the Responses API | Complex provider-facing synthesis | Human review required; no autonomous diagnosis, plan change or claim approval |
+| Independent clinical check | `gpt-5.6-sol` in an isolated review context | Blinded second reading, red-flag and unsupported-claim checks | Must complete its own findings before receiving Agent A’s output |
 | Billing | Deterministic rules and tests | Evidence completeness, period calculations and claim edit checks | AI may explain a failure but cannot make the billing determination |
 
 Model names are configuration, not constants in clinical records. Store `model_provider`, `model_id`, `model_version`, `prompt_version`, `input_hash`, `output_hash`, reviewer, and disposition for every AI-assisted artifact.
+
+### Dual-agent clinical pipeline
+
+1. The vision layer produces landmarks and quality signals; a versioned rules engine calculates candidate measurements.
+2. **Agent A — clinical synthesis** receives only approved measurements, patient context needed for the task, the signed protocol, and retrieved passages from the approved clinical knowledge release. It returns structured observations, evidence links, uncertainty, missing data, and red flags.
+3. **Agent B — independent verifier** first reviews the same source evidence in a separate context without seeing Agent A’s conclusions. It then receives Agent A’s structured result and identifies agreement, contradictions, unsupported statements, missed safety signals, and out-of-scope reasoning.
+4. A deterministic comparator checks schemas, citations, thresholds, prohibited inferences, and agreement. It cannot average conflicting conclusions into a result.
+5. A qualified clinician sees source evidence, both agent outputs, the comparison, quality limitations, and any model disagreement. Only the clinician can approve the note, assessment, intervention, escalation, or billing relevance.
+
+Store the two outputs independently with `run_id`, `agent_role`, `model_id`, `knowledge_release_id`, `evidence_ids`, `prompt_version`, `started_at`, `completed_at`, `confidence`, `limitations`, `red_flags`, and `clinician_disposition`.
 
 ## Durable memory and variables
 
@@ -129,4 +140,3 @@ Secrets, tokens, connection strings, signing keys, and patient identifiers never
 - **Controlled launch:** production AWS account, BAAs, validated devices, one payer/jurisdiction, parallel billing checks and named clinical coverage.
 - **Multi-office:** organization isolation, payer-specific rules, autoscaling workers, data warehouse exports, disaster recovery and formal change control.
 - **National expansion:** state telehealth/licensure matrix, MAC and payer policy matrix, device fleet operations, independent security assessment, clinical performance monitoring and regulatory review.
-
