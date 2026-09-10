@@ -45,4 +45,6 @@ Do not describe the product, a device, a communication, or a claim as compliant,
 
 ## Product identity
 
+Follow RAG-VISION-SAFETY.md for dual retrieval, session-bound microphone, discomfort confirmation, emergency handoff and notification controls. The published demo uses synthetic evidence and scripted review fixtures. Do not imply that live AI, camera analysis, pain detection, clinical communications or emergency dispatch are operational until integrated and validated. DEMO-RUNBOOK.md defines the demonstration scope and tests.
+
 The product name is **American Wellness Patient Monitoring Smart**. The user-facing experience must remain accessible to patients with cognitive, motor, vision, hearing, or speech limitations and to their caregivers on phones, tablets, and computers.

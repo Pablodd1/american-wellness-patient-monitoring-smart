@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import GuidedDemo from './demo';
 import {
   Activity,
   ArrowRight,
@@ -639,8 +640,9 @@ function BuildPlan() {
 
 export default function Home() {
   return (
-    <Tabs defaultValue="clinic" className="min-h-svh gap-0 bg-[#f4f7f9]">
-      <div className="view-switcher-wrap"><TabsList className="view-switcher"><TabsTrigger value="clinic"><Stethoscope /> Clinic</TabsTrigger><TabsTrigger value="patient"><UserRound /> Patient</TabsTrigger><TabsTrigger value="journey"><FileCheck2 /> Care journey</TabsTrigger><TabsTrigger value="build"><Code2 /> Build plan</TabsTrigger></TabsList></div>
+    <Tabs defaultValue="demo" className="min-h-svh gap-0 bg-[#f4f7f9]">
+      <div className="view-switcher-wrap"><TabsList className="view-switcher"><TabsTrigger value="demo">Live demo</TabsTrigger><TabsTrigger value="clinic"><Stethoscope /> Clinic</TabsTrigger><TabsTrigger value="patient"><UserRound /> Patient</TabsTrigger><TabsTrigger value="journey"><FileCheck2 /> Journey</TabsTrigger><TabsTrigger value="build"><Code2 /> Build</TabsTrigger></TabsList></div>
+      <TabsContent value="demo" className="min-h-svh"><GuidedDemo /></TabsContent>
       <TabsContent value="clinic" className="min-h-svh"><AdminDashboard /></TabsContent>
       <TabsContent value="patient" className="min-h-svh"><PatientPhone /></TabsContent>
       <TabsContent value="journey" className="min-h-svh"><CareJourney /></TabsContent>
