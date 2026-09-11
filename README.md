@@ -15,6 +15,8 @@ npm run dev
 
 Open the local URL shown by the development server. The MVP opens with **About the service**, **Patient demo** and **Clinic demo**. Follow [MVP-DEMO.md](./MVP-DEMO.md) for the complete baseline import → plan assignment → check-in → review → export walkthrough. The earlier layouts remain in `app/legacy-prototype.tsx` for reference and are not part of the main navigation.
 
+For a patient or caregiver test, the app opens on **Patient demo**. Select **Load synthetic test plan**, complete the guided check-in, answer the ease question, and then inspect the two-pass evidence check in **Clinic demo**. Use [PATIENT-USABILITY-TEST.md](./PATIENT-USABILITY-TEST.md) as the moderator script.
+
 ## Verify changes
 
 ```bash
@@ -30,5 +32,6 @@ The check runs application linting, TypeScript validation, the deterministic saf
 - [CLINICAL-AI-VALIDATION.md](./CLINICAL-AI-VALIDATION.md) — human-AI validation strategy
 - [REQUIREMENTS-TRACEABILITY.md](./REQUIREMENTS-TRACEABILITY.md) — requirements-to-evidence test matrix
 - [DESIGN-NOTES.md](./DESIGN-NOTES.md) — experience and accessibility decisions
+- [PATIENT-USABILITY-TEST.md](./PATIENT-USABILITY-TEST.md) — phone/caregiver test script and acceptance criteria
 
 Before any billing-related release, verify current official CMS guidance, the applicable Medicare contractor guidance, payer rules, jurisdiction, and current code descriptors. Human compliance, coding, and clinical owners remain responsible for approval.

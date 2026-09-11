@@ -4,19 +4,18 @@
 
 Vision update: the coordination profile now includes optional local hand tracking and descriptive acquisition analytics. See [VISION-MVP.md](VISION-MVP.md) for the current camera workflow. The clinic's no-camera engine check verifies loading using a blank frame. Optional live hand measurements are distinguished from the synthetic patient record; the broader clinical AI pipeline remains disconnected.
 
-Three surfaces share a single synthetic case: explanatory website, patient/caregiver check-in and clinic administration/review. This is a demonstration MVP, not the production patient-data environment described in ARCHITECTURE.md. State stays in the open page; refresh clears it. Exports allow the presenter to retain demonstration evidence. No authentication or cross-device synchronization is implemented.
+Three surfaces share a single synthetic case: explanatory website, patient/caregiver check-in and clinic administration/review. The prototype now opens on the patient surface. A tester can load the synthetic plan without completing clinic setup, and the completion screen records elapsed usability time and an Easy / Some help / Hard response. This is a demonstration MVP, not the production patient-data environment described in ARCHITECTURE.md. State stays in the open page; refresh clears it. Exports allow the presenter to retain demonstration evidence. No authentication or cross-device synchronization is implemented.
 
 ## Presenter walkthrough
 
-1. Open About the service, explain the journey, and select Start the clinic demo.
-2. Confirm the three demonstration enrollment checks: patient consent, caregiver authority and setup training.
-3. Preview sample baseline. Inspect patient ID, date, protocol, method, units and quality. Accept it with a demo reviewer name.
-4. Assign the plan. The patient demo now shows the assigned condition; the patient cannot change it.
-5. In Patient demo, choose patient or caregiver. Try larger text, contrast and read-aloud. Complete a same/better check-in; device preview is optional.
-6. Return to Clinic demo. Inspect the new queue item and its device status, enter a review note and record the disposition.
-7. Preview and accept the synthetic follow-up. Its 10% numeric difference is deliberately generated sample data, not a measured improvement or treatment effect.
-8. Export comparison evidence and the case report. Both are JSON files; no EHR delivery occurs.
-9. Start another patient check-in and report Something feels worse. The device step is skipped and a review flag is created. Review does not release the patient safety hold. Refresh starts a fresh demo.
+1. In Patient demo, select **Load synthetic test plan**. Choose patient or caregiver and try larger text, contrast and read-aloud.
+2. Complete an About the same / Better today check-in. The optional camera preview and hand tracker run locally. Provide an ease response on the completion screen.
+3. Open Clinic demo. Inspect the new queue item, duration, usability response and device provenance. Select **Run independent double-check** to execute the scripted two-pass evidence-state fixture. Agreement reaches clinician review only.
+4. Enter a demo clinician note and record the disposition.
+5. For the full intake path, open About the service and select Start the clinic demo. Confirm the three demonstration enrollment checks, preview the baseline, accept it with a demo reviewer name and assign the plan.
+6. Preview and accept the synthetic follow-up. Its 10% numeric difference is deliberately generated sample data, not a measured improvement or treatment effect.
+7. Export comparison evidence and the case report. Both are JSON files; no EHR delivery occurs. The case export includes the scripted dual-review output and usability response.
+8. Start another patient check-in and report Something feels worse. The device step is skipped and a review flag is created. The dual-review fixture must hold the result. Review does not release the patient safety hold. Refresh starts a fresh demo.
 
 ## Import contract
 
@@ -28,7 +27,7 @@ Original baseline source text, reviewer and approval timestamp are retained in i
 
 ## Verification and remaining delivery work
 
-`npm run check` runs application lint, TypeScript, import/comparison policy tests, existing demo-engine tests and build. Browser/mobile assistive-technology testing and real media permission/error testing remain required; compilation does not verify these behaviors.
+`npm run check` runs application lint, TypeScript, import/comparison policy tests, dual-review gate tests, existing demo-engine tests and build. Use [PATIENT-USABILITY-TEST.md](PATIENT-USABILITY-TEST.md) for moderated phone and caregiver testing. Browser/mobile assistive-technology testing and real media permission/error testing remain required; compilation does not verify these behaviors.
 
 Production work requires authenticated patient/staff identities and caregiver grants, server-enforced authorization, durable transactional event storage, approved protocols/instruments, vendor integration and operational clinical coverage. Live vision/audio inference, medication workflows, reminders, telemedicine and billing remain separate scoped modules.
 

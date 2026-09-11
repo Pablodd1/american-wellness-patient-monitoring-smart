@@ -1,0 +1,50 @@
+# Patient and caregiver usability test
+
+Status: synthetic demonstration only. Do not enter protected health information and do not ask a participant to perform a prescribed or unsupported movement.
+
+## Test purpose
+
+Confirm that a patient with motor, vision, hearing or cognitive support needs—or a caregiver acting with them—can start, understand, stop and complete the guided check-in on a phone. This test measures usability and acquisition behavior. It does not test clinical accuracy, emergency response, Medicare billing eligibility or HIPAA compliance.
+
+## Setup
+
+- Use a supported phone and a stable phone stand or caregiver-held position.
+- Keep the participant seated with the caregiver or moderator present.
+- Open Patient demo and select **Load synthetic test plan**.
+- Ask the participant to think aloud. The moderator should not explain a control unless the participant becomes stuck or unsafe.
+- If camera testing is included, obtain permission and use only the local preview/experimental hand tracker. Do not record the screen or participant unless separate consent and an approved study process exist.
+
+## Scenarios
+
+1. Complete the flow as the patient with no device permissions.
+2. Complete it as the caregiver and confirm the record says Caregiver reported.
+3. Enable Larger text, Higher contrast and Read this step; verify every task still works without speech.
+4. Decline camera or microphone permission and finish with buttons.
+5. If the participant elects to test the camera, rotate the phone and confirm that turning devices off ends capture.
+6. Select Something feels worse. Confirm the device step is skipped, the stop state is clear and no notification or emergency call is implied.
+7. During a routine flow, use **Stop · I need help** and confirm it stays available without speech.
+8. After completion, answer Easy / Some help / Hard, then open Clinic demo and run the independent double-check.
+
+## Record for each session
+
+- phone/browser and orientation;
+- patient or caregiver role;
+- completion or abandonment;
+- check-in duration shown in Clinic demo;
+- Easy / Some help / Hard response;
+- steps requiring moderator help;
+- permission errors, accidental taps and unreadable text;
+- whether the participant found Stop · I need help without prompting; and
+- participant wording about confusing or reassuring moments.
+
+## Demo acceptance criteria
+
+- Every participant can stop without enabling a microphone.
+- Denied device permission does not prevent completion.
+- A safety answer or stop never starts the device step and always creates a held provider record.
+- Caregiver answers are visibly attributed to the caregiver.
+- The active step receives keyboard/screen-reader focus after navigation.
+- The clinic double-check never displays Approved; safety, disagreement and missing provenance stay held.
+- Every captured usability response and duration appears in the selected clinic record and case JSON export.
+
+Clinical validation requires a separate approved protocol, representative participants, specialist reference measurements, pre-specified endpoints and prospective evaluation as described in [CLINICAL-AI-VALIDATION.md](CLINICAL-AI-VALIDATION.md).

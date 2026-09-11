@@ -21,6 +21,13 @@ import HandTracking, {
   HandAnalytics,
   type HandEvidence,
 } from './hand-tracking';
+import {
+  evaluateCheckInFixture,
+} from '@/lib/demo-engine.mjs';
+import {
+  exampleEvaluation,
+  parseEvaluation,
+} from '@/lib/evaluation-import.mjs';
 
 const plans = {
   ataxia: {
@@ -65,7 +72,10 @@ type Session = {
   camera: string;
   microphone: string;
   handEvidence: HandEvidence | null;
+  durationSeconds: number | null;
+  usability: 'Easy' | 'Some help' | 'Hard' | null;
 };
+type DualReview = ReturnType<typeof evaluateCheckInFixture>;
 const capabilities = [
   [
     'Camera',
@@ -96,7 +106,7 @@ const capabilities = [
 
 export default function CareWorkspace() {
   const [view, setView] = useState<'website' | 'patient' | 'provider'>(
-    'website',
+    'patient',
   );
   const [baseline, setBaseline] = useState<Baseline | null>(null);
   const [assigned, setAssigned] = useState(false);
@@ -111,6 +121,9 @@ export default function CareWorkspace() {
   const [held, setHeld] = useState(false);
   const [events, setEvents] = useState<Entry[]>([]);
   const [sessions, setSessions] = useState<Session[]>([]);
+  const [dualReviews, setDualReviews] = useState<Record<number, DualReview>>(
+    {},
+  );
   const [notice, setNotice] = useState('');
   const [camera, setCamera] = useState('Off');
   const [microphone, setMicrophone] = useState('Off');
@@ -126,6 +139,8 @@ export default function CareWorkspace() {
   const animation = useRef(0);
   const generation = useRef(0);
   const sequence = useRef(0);
+  const startedAt = useRef<number | null>(null);
+  const stepHeading = useRef<HTMLHeadingElement>(null);
   const plan = plans[profile];
   const instruction =
     step === 0
@@ -182,6 +197,36 @@ export default function CareWorkspace() {
       window.speechSynthesis?.cancel();
     };
   }, []);
+
+  useEffect(() => {
+    if (view === 'patient' && step > 0) stepHeading.current?.focus();
+  }, [step, view]);
+
+  function loadPatientTestCase() {
+    const sourceText = JSON.stringify(exampleEvaluation, null, 2);
+    const evaluation = parseEvaluation(sourceText);
+    const approvedAt = new Date().toISOString();
+    setBaseline({
+      evaluation,
+      approvedAt,
+      reviewer: 'Synthetic test fixture',
+      sourceText,
+    });
+    setProfile(evaluation.profile as Profile);
+    setAssigned(true);
+    setNotice('Synthetic coordination plan loaded for usability testing.');
+    setEvents((old) => [
+      ...old,
+      {
+        id: ++sequence.current,
+        time: approvedAt,
+        actor: 'Test fixture',
+        kind: 'Synthetic patient plan loaded',
+        detail: `${evaluation.profile}-v1 linked to ${evaluation.evaluationId}.`,
+        profile: evaluation.profile as Profile,
+      },
+    ]);
+  }
 
   async function enable(kind: 'camera' | 'microphone') {
     if (held || step !== 3) return;
@@ -268,7 +313,13 @@ export default function CareWorkspace() {
                 : 'Check-in finished',
           }
         : null,
+      durationSeconds:
+        startedAt.current === null
+          ? null
+          : Math.round((performance.now() - startedAt.current) / 100) / 10,
+      usability: null,
     };
+    startedAt.current = null;
     setSessions((old) => [...old, row]);
     setSelected(row.id);
     stopMedia();
@@ -310,18 +361,21 @@ export default function CareWorkspace() {
       <nav className="care-view" aria-label="Care workspace">
         <Button
           variant={view === 'website' ? 'default' : 'outline'}
+          aria-current={view === 'website' ? 'page' : undefined}
           onClick={() => switchView('website')}
         >
           About the service
         </Button>
         <Button
           variant={view === 'patient' ? 'default' : 'outline'}
+          aria-current={view === 'patient' ? 'page' : undefined}
           onClick={() => switchView('patient')}
         >
           Patient demo
         </Button>
         <Button
           variant={view === 'provider' ? 'default' : 'outline'}
+          aria-current={view === 'provider' ? 'page' : undefined}
           onClick={() => switchView('provider')}
         >
           Clinic demo
@@ -374,6 +428,7 @@ export default function CareWorkspace() {
                   baseline,
                   assignedPlan: assigned ? `${profile}-v1` : null,
                   sessions,
+                  dualReviews,
                   events,
                   limitations: [
                     'Session-local demonstration',
@@ -456,7 +511,7 @@ export default function CareWorkspace() {
               <span>{held ? 'Stopped for review' : plan.title}</span>
             </div>
             <progress max="5" value={step + 1} aria-label="Check-in progress" />
-            <h2 id="step-title">
+            <h2 id="step-title" ref={stepHeading} tabIndex={-1}>
               {
                 [
                   'Let’s get comfortable',
@@ -516,18 +571,29 @@ export default function CareWorkspace() {
                   </strong>
                 </p>
                 {!assigned && (
-                  <Button
-                    variant="outline"
-                    onClick={() => switchView('provider')}
-                  >
-                    Set up the sample case in clinic
-                  </Button>
+                  <div className="care-test-case">
+                    <strong>Patient usability test</strong>
+                    <p>
+                      Load a synthetic coordination plan to test this patient
+                      experience without entering clinic information.
+                    </p>
+                    <Button variant="outline" onClick={loadPatientTestCase}>
+                      Load synthetic test plan
+                    </Button>
+                    <Button
+                      variant="outline"
+                      onClick={() => switchView('provider')}
+                    >
+                      Set up the full clinic demo
+                    </Button>
+                  </div>
                 )}
                 <Button
                   disabled={!assigned}
                   className="care-primary"
                   onClick={() => {
                     handEvidence.current = null;
+                    startedAt.current = performance.now();
                     log(
                       'Check-in started',
                       `${actor} selected; plan ${profile}-v1; baseline ${baseline?.evaluation.evaluationId}.`,
@@ -678,6 +744,48 @@ export default function CareWorkspace() {
                     {symptom || 'No symptom answer recorded'} · {actor} reported
                   </p>
                 </div>
+                {sessions.some((session) => session.id === selected) && (
+                  <div className="care-usability">
+                    <strong>Was this check-in easy to complete?</strong>
+                    <div className="care-choices">
+                      {(['Easy', 'Some help', 'Hard'] as const).map(
+                        (answer) => (
+                          <Button
+                            key={answer}
+                            variant={
+                              sessions.find(
+                                (session) => session.id === selected,
+                              )?.usability === answer
+                                ? 'default'
+                                : 'outline'
+                            }
+                            aria-pressed={
+                              sessions.find(
+                                (session) => session.id === selected,
+                              )?.usability === answer
+                            }
+                            onClick={() => {
+                              if (selected === null) return;
+                              setSessions((old) =>
+                                old.map((session) =>
+                                  session.id === selected
+                                    ? { ...session, usability: answer }
+                                    : session,
+                                ),
+                              );
+                              log('Usability feedback', answer);
+                              setNotice(
+                                'Thank you. Your test feedback was saved in this open demo.',
+                              );
+                            }}
+                          >
+                            {answer}
+                          </Button>
+                        ),
+                      )}
+                    </div>
+                  </div>
+                )}
                 <Button
                   className="care-primary"
                   onClick={() => switchView('provider')}
@@ -739,6 +847,12 @@ export default function CareWorkspace() {
               </strong>
               <span>Awaiting review</span>
             </div>
+            <div>
+              <strong>
+                {sessions.filter((s) => s.usability !== null).length}
+              </strong>
+              <span>Usability responses</span>
+            </div>
           </div>
           <VisionEngineCheck />
           <div className="care-provider-grid">
@@ -798,6 +912,15 @@ export default function CareWorkspace() {
                       </dd>
                       <dt>Review state</dt>
                       <dd>{s.status}</dd>
+                      <dt>Check-in duration</dt>
+                      <dd>
+                        {s.durationSeconds === null
+                          ? 'Not captured'
+                          : `${s.durationSeconds.toFixed(1)} seconds`}{' '}
+                        · usability timing only
+                      </dd>
+                      <dt>Usability response</dt>
+                      <dd>{s.usability ?? 'Not provided'}</dd>
                     </dl>
                     {s.handEvidence && (
                       <HandAnalytics evidence={s.handEvidence} />
@@ -808,6 +931,70 @@ export default function CareWorkspace() {
                         <footer>Demo clinician disposition</footer>
                       </blockquote>
                     )}
+                    <section
+                      className="care-dual-review"
+                      aria-label="Dual-review pipeline test"
+                    >
+                      <h3>Independent result double-check</h3>
+                      <p>
+                        Scripted local test reviewers inspect evidence state
+                        independently. They do not diagnose, interpret treatment
+                        effect, or approve a clinical result.
+                      </p>
+                      <Button
+                        variant="outline"
+                        onClick={() => {
+                          const review = evaluateCheckInFixture({
+                            safetyHold: s.status === 'Needs review',
+                            actor: s.actor,
+                            symptom: s.symptom,
+                            profile: s.profile,
+                            protocol: `${s.profile}-v1`,
+                            handEvidence: s.handEvidence,
+                          });
+                          setDualReviews((old) => ({ ...old, [s.id]: review }));
+                          setEvents((old) => [
+                            ...old,
+                            {
+                              id: ++sequence.current,
+                              time: new Date().toISOString(),
+                              actor: 'Dual-review test fixture',
+                              profile: s.profile,
+                              kind: 'Independent evidence check',
+                              detail: `Check-in ${s.id}: ${review.comparator.status}; ${review.comparator.reason}`,
+                            },
+                          ]);
+                        }}
+                      >
+                        Run independent double-check
+                      </Button>
+                      {dualReviews[s.id] && (
+                        <div className="care-review-results" aria-live="polite">
+                          <article>
+                            <strong>Pass A · evidence synthesis</strong>
+                            <p>{dualReviews[s.id].agentA.summary}</p>
+                          </article>
+                          <article>
+                            <strong>Pass B · blinded verification</strong>
+                            <p>{dualReviews[s.id].agentB.summary}</p>
+                          </article>
+                          <p
+                            className={
+                              dualReviews[s.id].comparator.status === 'held'
+                                ? 'care-alert'
+                                : 'care-hint'
+                            }
+                          >
+                            <strong>
+                              {dualReviews[s.id].comparator.status === 'held'
+                                ? 'Held for qualified review.'
+                                : 'Ready for clinician review.'}
+                            </strong>{' '}
+                            {dualReviews[s.id].comparator.reason}
+                          </p>
+                        </div>
+                      )}
+                    </section>
                     {s.status !== 'Reviewed' && (
                       <>
                         <label className="care-field">

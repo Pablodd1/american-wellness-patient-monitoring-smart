@@ -9,6 +9,9 @@
 | VIS-003 provenance | Model hash, runtime, protocol/algorithm, times, image size and sample rate | Provider details and session JSON export | Pinned hash checked on preparation and worker startup; source contract in VISION-MVP.md |
 | VIS-004 immediate stop and bounded acquisition | Explicit end reason; maximum 60-second worker lifetime after loading | Stop tracking, stop/help, finish and page-hidden shutdown | Synchronous stop hook and timer implemented; live device acceptance still required |
 | VIS-005 no unsupported clinical conclusions | Dimensionless projected features, incompatible baseline not compared | Descriptive analytics; no score/diagnosis | Calculation tests; specialist clinical validation not performed |
+| UX-TEST-001 direct synthetic launch | Versioned synthetic baseline and assigned plan in page memory | Patient demo opens first; one-button test-plan load | Manual patient/caregiver scenarios in PATIENT-USABILITY-TEST.md |
+| UX-TEST-002 task burden | Check-in elapsed time and Easy / Some help / Hard response | Completion-screen question and clinic summary | Export inspection plus moderated usability test |
+| AI-REV-001 independent evidence-state checks | Separate pass A/pass B records, source fields, comparator reason and hold state | Clinic double-check panel; no approval action | demo-engine tests cover routine review, safety hold, forced disagreement and incomplete provenance |
 
 The new hand slice is experimental. Historical disconnected-model references below describe the earlier prototype; clinical AI interpretation, body tracking and speech analysis are still not connected.
 
@@ -40,7 +43,7 @@ This matrix is a product specification and test plan. It is not a claim that the
 
 ## Demonstration MVP coverage — 2026-09-11
 
-Baseline import is implemented in `lib/evaluation-import.mjs` and `app/clinic-intake.tsx`: versioned synthetic JSON, assigned-patient check, duplicate detection, source/time/setup/method/units/quality preservation, explicit approval and export. `tests/evaluation-import.test.mjs` verifies rejection and comparability boundaries. The visible workflow links an approved baseline to a patient plan and exposes check-ins and clinician disposition in the clinic demo. Enrollment confirmations and reviewer names are simulated operational actions, not verified identities or signatures. See `MVP-DEMO.md` for remaining production controls.
+Baseline import is implemented in `lib/evaluation-import.mjs` and `app/clinic-intake.tsx`: versioned synthetic JSON, assigned-patient check, duplicate detection, source/time/setup/method/units/quality preservation, explicit approval and export. `tests/evaluation-import.test.mjs` verifies rejection and comparability boundaries. The patient surface can also load that synthetic fixture directly for usability tests, then records completion time and an ease response. The clinic surface exposes a scripted two-pass evidence check; pass agreement still requires clinician review, while safety stops, disagreement and incomplete device provenance remain held. Enrollment confirmations and reviewer names are simulated operational actions, not verified identities or signatures. See `MVP-DEMO.md` for remaining production controls.
 
 ## Source-check cadence (production)
 
