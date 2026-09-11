@@ -1,0 +1,910 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import {
+  ArrowRight,
+  Camera,
+  HeartPulse,
+  Mic,
+  ShieldCheck,
+  Volume2,
+  Users,
+  Hand,
+  ClipboardList,
+} from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import './care-workspace.css';
+import AboutCare from './about-care';
+import VisionEngineCheck from './vision-engine-check';
+import ClinicIntake, { downloadJson, type Baseline } from './clinic-intake';
+import HandTracking, {
+  HandAnalytics,
+  type HandEvidence,
+} from './hand-tracking';
+
+const plans = {
+  ataxia: {
+    title: 'Coordination support',
+    condition: 'Ataxia',
+    task: 'Seated hand check',
+    detail:
+      'Sit in a supported chair. Keep your phone steady. Your caregiver stays nearby.',
+  },
+  mobility: {
+    title: 'Movement support',
+    condition: 'Mobility / fall precautions',
+    task: 'Seated movement check',
+    detail:
+      'Stay seated. Do not stand or walk for this check. Walking tasks need a live therapist.',
+  },
+  cognition: {
+    title: 'Step-by-step support',
+    condition: 'Cognitive support',
+    task: 'Caregiver-assisted check',
+    detail:
+      'Your caregiver reads one step, then gives you time to answer. You can point instead of speaking.',
+  },
+};
+type Profile = keyof typeof plans;
+type Entry = {
+  id: number;
+  time: string;
+  actor: string;
+  kind: string;
+  detail: string;
+  profile: Profile;
+};
+type Session = {
+  id: number;
+  time: string;
+  actor: string;
+  profile: Profile;
+  symptom: string;
+  status: 'Needs review' | 'Ready for review' | 'Reviewed';
+  note: string;
+  camera: string;
+  microphone: string;
+  handEvidence: HandEvidence | null;
+};
+const capabilities = [
+  [
+    'Camera',
+    'Local live preview; resolution and frame-rate settings',
+    'Available with permission',
+  ],
+  [
+    'Microphone',
+    'Local sound level; no audio recording or transcription',
+    'Available with permission',
+  ],
+  [
+    'Movement',
+    'Local hand landmarks, projected thumb–index/palm ratio and sampling quality',
+    'Experimental hand tracking available; body tracking not connected',
+  ],
+  [
+    'Speech',
+    'Task duration, pauses, articulation and clinician-approved acoustic features',
+    'Requires validated speech pipeline',
+  ],
+  [
+    'Vision review',
+    'Framing, occlusion, task completion and evidence-linked observations',
+    'Requires model integration and clinician review',
+  ],
+];
+
+export default function CareWorkspace() {
+  const [view, setView] = useState<'website' | 'patient' | 'provider'>(
+    'website',
+  );
+  const [baseline, setBaseline] = useState<Baseline | null>(null);
+  const [assigned, setAssigned] = useState(false);
+  const [actor, setActor] = useState('Patient');
+  const [profile, setProfile] = useState<Profile>('ataxia');
+  const [large, setLarge] = useState(false);
+  const [contrast, setContrast] = useState(false);
+  const [support, setSupport] = useState<string[]>([]);
+  const [step, setStep] = useState(0);
+  const [symptom, setSymptom] = useState('');
+  const [ready, setReady] = useState(false);
+  const [held, setHeld] = useState(false);
+  const [events, setEvents] = useState<Entry[]>([]);
+  const [sessions, setSessions] = useState<Session[]>([]);
+  const [notice, setNotice] = useState('');
+  const [camera, setCamera] = useState('Off');
+  const [microphone, setMicrophone] = useState('Off');
+  const [level, setLevel] = useState(0);
+  const [note, setNote] = useState('');
+  const [selected, setSelected] = useState<number | null>(null);
+  const video = useRef<HTMLVideoElement>(null);
+  const handEvidence = useRef<HandEvidence | null>(null);
+  const stopTracking = useRef<(reason: string) => void>(() => {});
+  const cameraStream = useRef<MediaStream | null>(null);
+  const micStream = useRef<MediaStream | null>(null);
+  const context = useRef<AudioContext | null>(null);
+  const animation = useRef(0);
+  const generation = useRef(0);
+  const sequence = useRef(0);
+  const plan = plans[profile];
+  const instruction =
+    step === 0
+      ? 'Who is helping with your check-in today?'
+      : step === 1
+        ? 'How are you feeling today?'
+        : step === 2
+          ? plan.detail
+          : step === 3
+            ? 'You can preview your camera and microphone. Stay seated. No movement task is prescribed in this demo.'
+            : 'Your check-in is available in the provider demo view.';
+
+  function log(kind: string, detail: string) {
+    setEvents((old) => [
+      ...old,
+      {
+        id: ++sequence.current,
+        time: new Date().toISOString(),
+        actor,
+        kind,
+        detail,
+        profile,
+      },
+    ]);
+  }
+  function releaseMedia() {
+    stopTracking.current?.('Devices stopped');
+    generation.current++;
+    cameraStream.current?.getTracks().forEach((t) => t.stop());
+    micStream.current?.getTracks().forEach((t) => t.stop());
+    cameraStream.current = null;
+    micStream.current = null;
+    cancelAnimationFrame(animation.current);
+    if (context.current) void context.current.close();
+    context.current = null;
+  }
+  function stopMedia() {
+    releaseMedia();
+    setCamera('Off');
+    setMicrophone('Off');
+    setLevel(0);
+  }
+  useEffect(() => {
+    const hide = () => {
+      if (document.hidden) {
+        stopMedia();
+        window.speechSynthesis?.cancel();
+      }
+    };
+    document.addEventListener('visibilitychange', hide);
+    return () => {
+      document.removeEventListener('visibilitychange', hide);
+      releaseMedia();
+      window.speechSynthesis?.cancel();
+    };
+  }, []);
+
+  async function enable(kind: 'camera' | 'microphone') {
+    if (held || step !== 3) return;
+    const ticket = generation.current;
+    if (kind === 'camera') {
+      if (cameraStream.current || camera === 'Requesting permission') return;
+      setCamera('Requesting permission');
+    } else {
+      if (micStream.current || microphone === 'Requesting permission') return;
+      setMicrophone('Requesting permission');
+    }
+    try {
+      const media = await navigator.mediaDevices.getUserMedia(
+        kind === 'camera'
+          ? { video: { facingMode: 'user' }, audio: false }
+          : { audio: true, video: false },
+      );
+      if (ticket !== generation.current) {
+        media.getTracks().forEach((t) => t.stop());
+        return;
+      }
+      if (kind === 'camera') {
+        cameraStream.current = media;
+        if (video.current) {
+          video.current.srcObject = media;
+          await video.current.play();
+        }
+        if (ticket !== generation.current) return;
+        const s = media.getVideoTracks()[0].getSettings();
+        setCamera(
+          `On · ${s.width ?? '?'} × ${s.height ?? '?'} · ${Math.round(s.frameRate ?? 0)} fps`,
+        );
+      } else {
+        micStream.current = media;
+        const audio = new AudioContext();
+        context.current = audio;
+        await audio.resume();
+        if (ticket !== generation.current) return;
+        const analyser = audio.createAnalyser();
+        analyser.fftSize = 256;
+        audio.createMediaStreamSource(media).connect(analyser);
+        const samples = new Uint8Array(analyser.fftSize);
+        const tick = () => {
+          analyser.getByteTimeDomainData(samples);
+          const rms = Math.sqrt(
+            samples.reduce((sum, n) => sum + ((n - 128) / 128) ** 2, 0) /
+              samples.length,
+          );
+          setLevel(Math.min(100, Math.round(rms * 450)));
+          animation.current = requestAnimationFrame(tick);
+        };
+        tick();
+        setMicrophone('On · local sound level');
+      }
+      log('Device preview', `${kind} enabled locally; no recording or upload.`);
+    } catch {
+      if (ticket !== generation.current) return;
+      stopMedia();
+      setNotice(
+        'Device unavailable or permission declined. You can still finish using the buttons.',
+      );
+    }
+  }
+  function finish(stopped = false) {
+    stopTracking.current?.(stopped ? 'Safety stop' : 'Check-in finished');
+    const row: Session = {
+      id: ++sequence.current,
+      time: new Date().toISOString(),
+      actor,
+      profile,
+      symptom: symptom || 'Not reported',
+      status: stopped ? 'Needs review' : 'Ready for review',
+      note: '',
+      camera,
+      microphone,
+      handEvidence: handEvidence.current
+        ? {
+            ...handEvidence.current,
+            endedAt: handEvidence.current.endedAt ?? new Date().toISOString(),
+            endReason: handEvidence.current.endedAt
+              ? handEvidence.current.endReason
+              : stopped
+                ? 'Safety stop'
+                : 'Check-in finished',
+          }
+        : null,
+    };
+    setSessions((old) => [...old, row]);
+    setSelected(row.id);
+    stopMedia();
+    window.speechSynthesis?.cancel();
+    log(
+      stopped ? 'Safety stop' : 'Check-in completed',
+      stopped
+        ? 'Participant requested a stop. No automatic resume; review required.'
+        : 'Self-report captured; any local hand observations are experimental, not clinical measurements.',
+    );
+    setHeld(stopped);
+    setStep(4);
+    setNotice(
+      stopped
+        ? 'Stopped. Stay safely seated. This demo has not contacted anyone. In a US emergency, call 911 from your phone.'
+        : 'Saved for this open demo. Your provider view now shows this check-in.',
+    );
+  }
+  function switchView(next: 'website' | 'patient' | 'provider') {
+    stopMedia();
+    window.speechSynthesis?.cancel();
+    setView(next);
+  }
+  return (
+    <div
+      className={`care-app ${large ? 'care-large' : ''} ${contrast ? 'care-contrast' : ''}`}
+    >
+      <div className="care-banner">
+        Synthetic patient demo · Optional live device observations · Records
+        stay in this open page
+      </div>
+      <header className="care-header">
+        <div>
+          <HeartPulse />
+          <strong>American Wellness</strong>
+        </div>
+        <span>Patient Monitoring Smart</span>
+      </header>
+      <nav className="care-view" aria-label="Care workspace">
+        <Button
+          variant={view === 'website' ? 'default' : 'outline'}
+          onClick={() => switchView('website')}
+        >
+          About the service
+        </Button>
+        <Button
+          variant={view === 'patient' ? 'default' : 'outline'}
+          onClick={() => switchView('patient')}
+        >
+          Patient demo
+        </Button>
+        <Button
+          variant={view === 'provider' ? 'default' : 'outline'}
+          onClick={() => switchView('provider')}
+        >
+          Clinic demo
+        </Button>
+      </nav>
+      {view === 'website' && <AboutCare navigate={switchView} />}
+      <div hidden={view !== 'provider'}>
+        <div className="care-provider">
+          <ClinicIntake
+            baseline={baseline}
+            setBaseline={setBaseline}
+            assigned={assigned}
+            onAssign={(value) => {
+              setProfile(value);
+              setAssigned(true);
+            }}
+            audit={(kind, detail) =>
+              setEvents((old) => [
+                ...old,
+                {
+                  id: ++sequence.current,
+                  time: new Date().toISOString(),
+                  actor: 'Demo clinic',
+                  kind,
+                  detail,
+                  profile,
+                },
+              ])
+            }
+          />
+          <section className="care-card">
+            <h2>Transfer & reporting</h2>
+            <p>
+              Export the synthetic case with its approved baseline, check-ins,
+              review notes and activity history. This JSON download is a
+              portable demo record, not an EHR submission.
+            </p>
+            <Button
+              disabled={!baseline && !sessions.length}
+              onClick={() =>
+                downloadJson('american-wellness-case-report.json', {
+                  schemaVersion: 1,
+                  synthetic: !sessions.some(
+                    (session) => session.handEvidence !== null,
+                  ),
+                  syntheticPatient: true,
+                  mayContainLiveDeviceMeasurements: true,
+                  exportedAt: new Date().toISOString(),
+                  patientId: 'demo-jordan',
+                  baseline,
+                  assignedPlan: assigned ? `${profile}-v1` : null,
+                  sessions,
+                  events,
+                  limitations: [
+                    'Session-local demonstration',
+                    'No authenticated clinical signatures',
+                    'Local hand tracking is experimental; no clinical interpretation or speech model',
+                    'Synthetic patient identity; each hand observation is explicitly labelled live, not synthetic',
+                  ],
+                })
+              }
+            >
+              Export case report
+            </Button>
+          </section>
+        </div>
+      </div>
+      {view === 'website' ? null : view === 'patient' ? (
+        <main className="care-patient">
+          <div className="care-greeting">
+            <p>YOUR DAILY CHECK-IN</p>
+            <h1>Hello, Jordan.</h1>
+            <span>One step at a time. Take as long as you need.</span>
+          </div>
+          <details className="care-settings">
+            <summary>Make this easier to use</summary>
+            <label>
+              <input
+                type="checkbox"
+                checked={large}
+                onChange={(e) => setLarge(e.target.checked)}
+              />{' '}
+              Larger text
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                checked={contrast}
+                onChange={(e) => setContrast(e.target.checked)}
+              />{' '}
+              Higher contrast
+            </label>
+            {[
+              'Vision support',
+              'Hearing support',
+              'Speech support',
+              'Hand-control support',
+            ].map((item) => (
+              <label key={item}>
+                <input
+                  type="checkbox"
+                  checked={support.includes(item)}
+                  onChange={(e) =>
+                    setSupport((old) =>
+                      e.target.checked
+                        ? [...old, item]
+                        : old.filter((x) => x !== item),
+                    )
+                  }
+                />
+                {item}
+              </label>
+            ))}
+            <p>
+              {support.includes('Speech support')
+                ? 'Every answer can be given with a button. Speaking is optional. '
+                : ''}
+              {support.includes('Hearing support')
+                ? 'All instructions appear as text. No sound is required. '
+                : ''}
+              {support.includes('Hand-control support')
+                ? 'Use a single tap or keyboard. No dragging, timers, or precision gestures. '
+                : ''}
+              {support.includes('Vision support')
+                ? 'Use Larger text, Higher contrast, or Read this step.'
+                : ''}
+            </p>
+          </details>
+          <section className="care-card" aria-labelledby="step-title">
+            <div className="care-step">
+              Step {Math.min(step + 1, 5)} of 5{' '}
+              <span>{held ? 'Stopped for review' : plan.title}</span>
+            </div>
+            <progress max="5" value={step + 1} aria-label="Check-in progress" />
+            <h2 id="step-title">
+              {
+                [
+                  'Let’s get comfortable',
+                  'How are you feeling?',
+                  'Get ready',
+                  'Your device check',
+                  held ? 'You can rest now' : 'All done for today',
+                ][step]
+              }
+            </h2>
+            <p>{instruction}</p>
+            <Button
+              variant="outline"
+              onClick={() => {
+                if (!window.speechSynthesis) {
+                  setNotice(
+                    'Read-aloud is unavailable. The instructions are written above.',
+                  );
+                  return;
+                }
+                window.speechSynthesis.cancel();
+                window.speechSynthesis.speak(
+                  new SpeechSynthesisUtterance(instruction),
+                );
+              }}
+            >
+              <Volume2 /> Read this step
+            </Button>
+            {step === 0 && (
+              <>
+                <div className="care-choices">
+                  {['Patient', 'Caregiver'].map((role) => (
+                    <Button
+                      key={role}
+                      variant={actor === role ? 'default' : 'outline'}
+                      aria-pressed={actor === role}
+                      onClick={() => setActor(role)}
+                    >
+                      <Users />
+                      {role === 'Patient'
+                        ? 'I am Jordan'
+                        : 'I am helping Jordan'}
+                    </Button>
+                  ))}
+                </div>
+                {actor === 'Caregiver' && (
+                  <p className="care-hint">
+                    Demo caregiver access. Answers will be marked “Caregiver
+                    reported.”
+                  </p>
+                )}
+                <p>
+                  <strong>
+                    {assigned
+                      ? `Assigned plan: ${plan.condition}`
+                      : 'Your care plan is waiting for clinic setup.'}
+                  </strong>
+                </p>
+                {!assigned && (
+                  <Button
+                    variant="outline"
+                    onClick={() => switchView('provider')}
+                  >
+                    Set up the sample case in clinic
+                  </Button>
+                )}
+                <Button
+                  disabled={!assigned}
+                  className="care-primary"
+                  onClick={() => {
+                    handEvidence.current = null;
+                    log(
+                      'Check-in started',
+                      `${actor} selected; plan ${profile}-v1; baseline ${baseline?.evaluation.evaluationId}.`,
+                    );
+                    setStep(1);
+                  }}
+                >
+                  Start my check-in <ArrowRight />
+                </Button>
+              </>
+            )}
+            {step === 1 && (
+              <div className="care-choices">
+                {[
+                  'About the same',
+                  'Better today',
+                  'Something feels worse',
+                  'I need help answering',
+                ].map((answer) => (
+                  <Button
+                    variant="outline"
+                    key={answer}
+                    onClick={() => {
+                      setSymptom(answer);
+                      log('Symptom report', answer);
+                      if (answer === 'Something feels worse') {
+                        setHeld(true);
+                        setNotice(
+                          'Please stop here and contact your care team. This demonstration sends no notification.',
+                        );
+                      }
+                      setStep(2);
+                    }}
+                  >
+                    {answer}
+                  </Button>
+                ))}
+              </div>
+            )}
+            {step === 2 && (
+              <>
+                {held ? (
+                  <>
+                    <p className="care-alert">
+                      Your report needs review. Skip the device check and rest.
+                    </p>
+                    <Button
+                      className="care-primary"
+                      onClick={() => finish(true)}
+                    >
+                      Finish and flag for review
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <label className="care-ready">
+                      <input
+                        type="checkbox"
+                        checked={ready}
+                        onChange={(e) => setReady(e.target.checked)}
+                      />
+                      {actor === 'Caregiver'
+                        ? 'Jordan is seated and I am ready to help.'
+                        : 'I am safely seated and my caregiver is here.'}
+                    </label>
+                    <Button
+                      disabled={!ready}
+                      className="care-primary"
+                      onClick={() => {
+                        log(
+                          'Readiness confirmed',
+                          'Seated with caregiver support.',
+                        );
+                        setStep(3);
+                      }}
+                    >
+                      Continue <ArrowRight />
+                    </Button>
+                  </>
+                )}
+              </>
+            )}
+            {step === 3 && (
+              <>
+                <div className="care-preview">
+                  <video
+                    ref={video}
+                    muted
+                    playsInline
+                    aria-label="Your local camera preview"
+                  />
+                  <span>{camera === 'Off' ? 'Camera is off' : camera}</span>
+                </div>
+                <p className="care-hint">
+                  Optional local devices. No raw video or audio is recorded or
+                  uploaded. Camera and mic turn off when you leave or finish.
+                </p>
+                <div className="care-choices">
+                  <Button
+                    variant="outline"
+                    disabled={camera !== 'Off'}
+                    onClick={() => void enable('camera')}
+                  >
+                    <Camera /> Enable camera
+                  </Button>
+                  <Button
+                    variant="outline"
+                    disabled={microphone !== 'Off'}
+                    onClick={() => void enable('microphone')}
+                  >
+                    <Mic /> Enable microphone
+                  </Button>
+                  <Button variant="outline" onClick={stopMedia}>
+                    Turn both off
+                  </Button>
+                </div>
+                <label className="care-field">
+                  Microphone: {microphone}
+                  <meter
+                    min="0"
+                    max="100"
+                    value={level}
+                    aria-label="Relative local sound level"
+                  />
+                </label>
+                {profile === 'ataxia' && (
+                  <HandTracking
+                    video={video}
+                    cameraOn={camera.startsWith('On')}
+                    evidence={handEvidence}
+                    shutdown={stopTracking}
+                  />
+                )}
+                <p>No clinical movement or speech score is calculated.</p>
+                <Button className="care-primary" onClick={() => finish()}>
+                  Finish check-in <ShieldCheck />
+                </Button>
+              </>
+            )}
+            {step === 4 && (
+              <>
+                <div className="care-complete">
+                  <ShieldCheck />
+                  <strong>
+                    {held ? 'Flagged for review' : 'Check-in complete'}
+                  </strong>
+                  <p>
+                    {symptom || 'No symptom answer recorded'} · {actor} reported
+                  </p>
+                </div>
+                <Button
+                  className="care-primary"
+                  onClick={() => switchView('provider')}
+                >
+                  See it in the provider demo
+                </Button>
+                {!held && (
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setStep(0);
+                      setReady(false);
+                      setSymptom('');
+                      setNotice('');
+                    }}
+                  >
+                    Start another demo check-in
+                  </Button>
+                )}
+              </>
+            )}
+            <output className="care-notice">{notice}</output>
+          </section>
+          {step > 0 && step < 4 && (
+            <div className="care-stop">
+              <Button variant="destructive" onClick={() => finish(true)}>
+                <Hand /> Stop · I need help
+              </Button>
+              <span>Always available. No speech required.</span>
+            </div>
+          )}
+          <p className="care-footnote">
+            Next visit: care-team review · Demonstration schedule
+          </p>
+        </main>
+      ) : (
+        <main className="care-provider">
+          <div className="care-greeting">
+            <p>CLINICAL WORKSPACE</p>
+            <h1>Every check-in, in context.</h1>
+            <span>
+              Jordan Ellis · Synthetic patient · Review before interpretation
+            </span>
+          </div>
+          <div className="care-stats">
+            <div>
+              <strong>{sessions.length}</strong>
+              <span>Check-ins</span>
+            </div>
+            <div>
+              <strong>
+                {sessions.filter((s) => s.status === 'Needs review').length}
+              </strong>
+              <span>Safety flags</span>
+            </div>
+            <div>
+              <strong>
+                {sessions.filter((s) => s.status !== 'Reviewed').length}
+              </strong>
+              <span>Awaiting review</span>
+            </div>
+          </div>
+          <VisionEngineCheck />
+          <div className="care-provider-grid">
+            <section className="care-card">
+              <h2>
+                <ClipboardList /> Review queue
+              </h2>
+              {!sessions.length && (
+                <p>
+                  No check-ins yet. Complete the patient flow to create an
+                  evidence record.
+                </p>
+              )}
+              {sessions.map((s) => (
+                <button
+                  className="care-session"
+                  aria-pressed={selected === s.id}
+                  key={s.id}
+                  onClick={() => {
+                    setSelected(s.id);
+                    setNote('');
+                  }}
+                >
+                  <strong>{plans[s.profile].condition}</strong>
+                  <span>
+                    {s.status} · {s.actor} reported
+                  </span>
+                  <span>{s.symptom}</span>
+                  <small>{new Date(s.time).toLocaleString()}</small>
+                </button>
+              ))}
+            </section>
+            <section className="care-card">
+              <h2>Evidence & disposition</h2>
+              {sessions
+                .filter((s) => s.id === selected)
+                .map((s) => (
+                  <div key={s.id}>
+                    <dl className="care-evidence">
+                      <dt>Reported change</dt>
+                      <dd>{s.symptom}</dd>
+                      <dt>Source</dt>
+                      <dd>{s.actor} · synthetic patient demo</dd>
+                      <dt>Protocol</dt>
+                      <dd>
+                        {s.profile}-v1 · {plans[s.profile].task}
+                      </dd>
+                      <dt>Camera at completion</dt>
+                      <dd>{s.camera}</dd>
+                      <dt>Microphone at completion</dt>
+                      <dd>{s.microphone}</dd>
+                      <dt>Model / derived movement metrics</dt>
+                      <dd>
+                        {s.handEvidence
+                          ? 'Local experimental hand observation (live device source)'
+                          : 'Not acquired'}
+                      </dd>
+                      <dt>Review state</dt>
+                      <dd>{s.status}</dd>
+                    </dl>
+                    {s.handEvidence && (
+                      <HandAnalytics evidence={s.handEvidence} />
+                    )}
+                    {s.note && (
+                      <blockquote>
+                        {s.note}
+                        <footer>Demo clinician disposition</footer>
+                      </blockquote>
+                    )}
+                    {s.status !== 'Reviewed' && (
+                      <>
+                        <label className="care-field">
+                          Demo clinician note
+                          <textarea
+                            value={note}
+                            onChange={(e) => setNote(e.target.value)}
+                            placeholder="Document the review and next action."
+                          />
+                        </label>
+                        <Button
+                          disabled={!note.trim()}
+                          onClick={() => {
+                            setSessions((old) =>
+                              old.map((row) =>
+                                row.id === s.id
+                                  ? {
+                                      ...row,
+                                      status: 'Reviewed',
+                                      note: note.trim(),
+                                    }
+                                  : row,
+                              ),
+                            );
+                            setEvents((old) => [
+                              ...old,
+                              {
+                                id: ++sequence.current,
+                                time: new Date().toISOString(),
+                                actor: 'Demo clinician',
+                                profile: s.profile,
+                                kind: 'Review recorded',
+                                detail: `Check-in ${s.id}: ${note.trim()}`,
+                              },
+                            ]);
+                            setNote('');
+                          }}
+                        >
+                          Record demo review
+                        </Button>
+                        <p className="care-hint">
+                          Review records a disposition; it does not clear a
+                          patient safety stop or authorize treatment.
+                        </p>
+                      </>
+                    )}
+                  </div>
+                ))}
+              {selected === null && (
+                <p>Select a check-in to inspect its sources.</p>
+              )}
+            </section>
+          </div>
+          <section className="care-card">
+            <h2>Monitoring capabilities</h2>
+            <p>
+              Capture only signals assigned by the care plan. Missing
+              measurements remain missing.
+            </p>
+            <div className="care-capabilities">
+              {capabilities.map(([title, detail, state]) => (
+                <article key={title}>
+                  <h3>{title}</h3>
+                  <p>{detail}</p>
+                  <strong>{state}</strong>
+                </article>
+              ))}
+            </div>
+            <p className="care-hint">
+              Appearance and sound do not establish pain, cognition, emotion,
+              diagnosis, or treatment effect. Raw video and audio are not
+              retained.
+            </p>
+          </section>
+          <section className="care-card">
+            <h2>Activity record</h2>
+            <p>
+              Append-only within this open demo. Refresh clears it; no clinical
+              record is stored.
+            </p>
+            <ol className="care-events">
+              {events.map((e) => (
+                <li key={e.id}>
+                  <time>{new Date(e.time).toLocaleTimeString()}</time>
+                  <div>
+                    <strong>{e.kind}</strong>
+                    <p>{e.detail}</p>
+                    <small>
+                      {e.actor} · {e.profile}-v1
+                    </small>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </section>
+        </main>
+      )}
+    </div>
+  );
+}

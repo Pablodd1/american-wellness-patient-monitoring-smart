@@ -1,6 +1,6 @@
 # Demo walkthrough — American Wellness Patient Monitoring Smart
 
-Open the published site and select Live demo (the default). Allow about five minutes. Use synthetic information only.
+This is the historical walkthrough for the earlier prototype. The current local MVP uses the three-surface walkthrough in [MVP-DEMO.md](./MVP-DEMO.md). The published site may still show the older version until explicitly deployed. Use synthetic information only.
 
 1. Select the ataxia, mobility or cognitive-support illustrative care profile. Explain that these are workflow examples, not prescriptions or validated disease classifiers.
 2. Check caregiver, framing and demo-consent boxes. Play sample session to animate the seated illustration and count simulated repetitions. Read instructions provides optional browser speech output.

@@ -53,8 +53,8 @@
 }
 
 .view-switcher-wrap { position: fixed; z-index: 50; top: 16px; left: 50%; transform: translateX(-50%); }
-.view-switcher { height: 38px; padding: 4px; border: 1px solid rgba(203,213,225,.8); background: rgba(255,255,255,.94); box-shadow: 0 10px 32px rgba(15,23,42,.12); backdrop-filter: blur(18px); }
-.view-switcher [data-slot='tabs-trigger'] { min-width: 120px; height: 28px; padding: 0 12px; border-radius: 8px; }
+.view-switcher { height: 48px; padding: 4px; border: 1px solid rgba(203,213,225,.8); background: rgba(255,255,255,.94); box-shadow: 0 10px 32px rgba(15,23,42,.12); backdrop-filter: blur(18px); }
+.view-switcher [data-slot='tabs-trigger'] { min-width: 120px; height: 40px; padding: 0 12px; border-radius: 8px; font-size: 14px; }
 .clinical-sidebar [data-slot='sidebar-inner'] { background: radial-gradient(circle at 22% 8%, rgba(32,184,190,.14), transparent 22%), #0f1c31; }
 .brand-mark { position: relative; display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 12px; background: #17aab0; box-shadow: 0 0 0 4px rgba(23,170,176,.12); }
 .brand-mark span { position: absolute; width: 5px; border-radius: 999px; background: white; transform: rotate(26deg); }

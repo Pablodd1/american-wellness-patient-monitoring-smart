@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Activity, ArrowRight, Check, ChevronRight, Mic, MicOff, Pause, Play, ShieldCheck, Phone, CalendarDays, BrainCircuit, RotateCcw, Send, Volume2 } from 'lucide-react';
+import { ArrowRight, ChevronRight, Mic, MicOff, Pause, Play, ShieldCheck, Phone, CalendarDays, BrainCircuit, RotateCcw, Send, Volume2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { profiles, knowledge, patientEvidence, retrieve, evaluateFixture, reminderAllowed, canStart } from '@/lib/demo-engine.mjs';
@@ -66,7 +66,13 @@ export default function GuidedDemo() {
     return () => clearInterval(timer);
   }, [running]);
   useEffect(() => {
-    if (reps === 10 && running) { setRunning(false); stopMicrophone(); log('Simulated session completed: 10 repetitions. Awaiting review.'); }
+    if (reps !== 10 || !running) return;
+    const completion = window.setTimeout(() => {
+      setRunning(false);
+      stopMicrophone();
+      log('Simulated session completed: 10 repetitions. Awaiting review.');
+    });
+    return () => window.clearTimeout(completion);
   }, [reps, running]);
 
   async function enableMicrophone() {
@@ -112,7 +118,7 @@ export default function GuidedDemo() {
         <div className="demo-support"><ShieldCheck size={19} /><p>{p.support}</p></div>
         <div className={`demo-stage ${running ? 'demo-moving' : ''}`}>
           <div className="stage-top"><span>ILLUSTRATION · NO CAMERA ANALYSIS</span><span>{poorQuality ? 'Quality failure fixture' : 'Sample view'}</span></div>
-          <svg viewBox="0 0 420 240" role="img" aria-label="Illustrated seated participant with sample hand landmarks">
+          <svg viewBox="0 0 420 240" aria-label="Illustrated seated participant with sample hand landmarks">
             <path d="M65 208H355M92 208V202M327 208V202" stroke="#436466" strokeWidth="2" />
             <path d="M142 96V175H262V207M142 175V207" fill="none" stroke="#567a7c" strokeWidth="8" strokeLinecap="round" />
             <circle cx="205" cy="56" r="23" fill="#dcebe3" /><path d="M180 89Q205 79 229 91L239 153H175Z" fill="#55bdb4" />
@@ -132,18 +138,18 @@ export default function GuidedDemo() {
         <div className="demo-mic"><button onClick={enableMicrophone}>{micState === 'on' ? <Mic /> : <MicOff />}<span>{micState === 'on' ? 'Microphone on · turn off' : micState === 'requesting' ? 'Permission requested · cancel' : 'Enable microphone preview'}</span></button><div className="mic-meter" aria-label={`Local sound level ${Math.round(level)} percent`}><i style={{ width: `${level}%` }} /></div><small>Local sound level only. No pain detection, recording or speech recognition. Turns off when this page is hidden.</small></div>
         <div className="demo-safety"><button onClick={reportPain}><Pause size={18} /> Stop · I feel discomfort</button><button onClick={() => { setRunning(false); stopMicrophone(); setModal('help'); }}><Phone size={18} /> Emergency help</button></div>
         {paused && <p className="demo-pause-note">Clinical review required before resuming. Use Reset demo for another walkthrough.</p>}
-        <p role="status" className="demo-notice">{notice}</p>
+        <output className="demo-notice">{notice}</output>
       </main>
       <aside className="demo-office">
         <section className="demo-panel"><div className="demo-card-head"><div><p className="eyebrow">02 / Physician review</p><h2>Evidence before interpretation</h2></div><BrainCircuit size={24} /></div><p className="demo-muted">Two retrieved collections. Two scripted reviewer fixtures. Every result waits for clinical review.</p>
           <div className="demo-rag">{[{ label: 'Clinical knowledge', docs: refs }, { label: 'Patient evidence', docs: evidence }].map(group => <div key={group.label}><h3>{group.label}</h3>{group.docs.map(doc => <details key={doc.id}><summary>{doc.title}<ChevronRight size={13} /></summary><p>{doc.text}</p><small>{doc.status} · {doc.id}</small>{'url' in doc && doc.url && <a href={doc.url} target="_blank" rel="noreferrer">Read source ↗</a>}</details>)}</div>)}</div>
           <details className="demo-controls"><summary>Presenter controls · failure scenarios</summary><label><input type="checkbox" checked={disagree} onChange={e => { setDisagree(e.target.checked); setReview(null); }} /> Independent reviewer disagrees</label><label><input type="checkbox" checked={poorQuality} onChange={e => { setPoorQuality(e.target.checked); setRunning(false); setReview(null); }} /> Low-quality capture</label><button onClick={reportPain}>Simulate “ouch / stop” event</button></details>
           <Button className="demo-review-button" onClick={runReview}><ShieldCheck /> Run demo evidence checks <ArrowRight /></Button>
-          {review && <div className={`demo-result ${review.status}`} role="status"><strong>{review.status === 'held' ? 'HELD · Review needed' : 'READY FOR CLINICIAN REVIEW'}</strong><p>{review.reason}</p><div><span>Reviewer A: {review.a.reps} reps</span><span>Reviewer B: {review.b.reps} reps</span></div><small>Scripted fixtures, not live AI. No medical score or billing authorization.</small></div>}
+          {review && <output className={`demo-result ${review.status}`}><strong>{review.status === 'held' ? 'HELD · Review needed' : 'READY FOR CLINICIAN REVIEW'}</strong><p>{review.reason}</p><div><span>Reviewer A: {review.a.reps} reps</span><span>Reviewer B: {review.b.reps} reps</span></div><small>Scripted fixtures, not live AI. No medical score or billing authorization.</small></output>}
         </section>
         <section className="demo-panel"><div className="demo-card-head"><div><p className="eyebrow">03 / Care coordination</p><h2>The next connection</h2></div><CalendarDays size={23} /></div>
           <form onSubmit={e => { e.preventDefault(); setAppointment(slot.replace('T', ' · ') + ' · office local time'); log('Demo appointment scheduled: ' + slot.replace('T', ' ')); }}><label className="demo-label">Choose demonstration appointment<input type="datetime-local" value={slot} onChange={e => setSlot(e.target.value)} required /></label><Button type="submit" variant="outline">Save demo appointment</Button></form><p className="demo-muted">{appointment}</p><button className="demo-link" onClick={() => setModal('visit')}>Preview telemedicine waiting room →</button>
-          <div className="demo-reminder"><label className="demo-label">Reminder channel<select value={channel} onChange={e => setChannel(e.target.value)}><option>SMS</option><option>Email</option></select></label><blockquote>American Wellness: you have an appointment update. Sign in to your patient portal for details.</blockquote><label><input type="checkbox" checked={messageConsent} onChange={e => setMessageConsent(e.target.checked)} /> Demonstrate consent for this channel</label><label><input type="checkbox" checked={optedOut} onChange={e => setOptedOut(e.target.checked)} /> Patient has opted out</label><label><input type="checkbox" checked={failDelivery} onChange={e => setFailDelivery(e.target.checked)} /> Simulate delivery failure</label><Button disabled={!reminderAllowed({ channel, consent: messageConsent, optedOut })} onClick={() => { const result = failDelivery ? 'Failed · staff follow-up required' : 'Delivery receipt simulated'; setDelivery(`${channel}: ${result}`); log(`Demo ${channel} reminder: ${result}. Not billable communication.`); }}><Send /> Simulate reminder</Button><p role="status" className="demo-muted">{delivery}</p></div>
+          <div className="demo-reminder"><label className="demo-label">Reminder channel<select value={channel} onChange={e => setChannel(e.target.value)}><option>SMS</option><option>Email</option></select></label><blockquote>American Wellness: you have an appointment update. Sign in to your patient portal for details.</blockquote><label><input type="checkbox" checked={messageConsent} onChange={e => setMessageConsent(e.target.checked)} /> Demonstrate consent for this channel</label><label><input type="checkbox" checked={optedOut} onChange={e => setOptedOut(e.target.checked)} /> Patient has opted out</label><label><input type="checkbox" checked={failDelivery} onChange={e => setFailDelivery(e.target.checked)} /> Simulate delivery failure</label><Button disabled={!reminderAllowed({ channel, consent: messageConsent, optedOut })} onClick={() => { const result = failDelivery ? 'Failed · staff follow-up required' : 'Delivery receipt simulated'; setDelivery(`${channel}: ${result}`); log(`Demo ${channel} reminder: ${result}. Not billable communication.`); }}><Send /> Simulate reminder</Button><output className="demo-muted">{delivery}</output></div>
         </section>
       </aside>
     </div>
