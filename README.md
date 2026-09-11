@@ -37,5 +37,6 @@ The check runs application linting, TypeScript validation, the deterministic saf
 - [DEVICE-INTEGRATION-DECISION.md](./DEVICE-INTEGRATION-DECISION.md) — blood-pressure/scale shortlist and normalized ingestion contract
 - [CLINICAL-VISUAL-SCOPE.md](./CLINICAL-VISUAL-SCOPE.md) — clinician-supervised face, hand, body and gait scope
 - [DEVICE-ADAPTIVE-VISION.md](./DEVICE-ADAPTIVE-VISION.md) — camera negotiation, benchmark, model comparison and profile-lock plan
+- [INSTANTHMR-TRACKING.md](./INSTANTHMR-TRACKING.md) — verified claim ledger, product decision and future validation gate for the tracked 3D-body model
 
 Before any billing-related release, verify current official CMS guidance, the applicable Medicare contractor guidance, payer rules, jurisdiction, and current code descriptors. Human compliance, coding, and clinical owners remain responsible for approval.

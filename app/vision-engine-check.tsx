@@ -56,6 +56,14 @@ const repositories = [
     url: 'https://github.com/Tau-J/rtmlib',
   },
   {
+    state: 'Tracked · offline research only',
+    name: 'InstantHMR monocular 3D candidate',
+    fit: 'A single-image 70-joint 2D/3D body model distributed as ONNX. Its full demo also needs person detection, and dense mesh rendering needs a separate decoder.',
+    decision:
+      'Not installed. The incoming 4.2-million-image update and 10 mm gap-to-SOTA claim are not clinical evidence. Do not show depth, stride, body shape, joint angles, scores or treatment response from it.',
+    url: 'https://github.com/mohamdev/InstantHMR',
+  },
+  {
     state: 'Reference workflow',
     name: 'OpenCap Core',
     fit: 'Open multi-camera biomechanics software and a useful research reference for calibrated gait validation.',
