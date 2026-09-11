@@ -27,6 +27,8 @@ export type HandEvidence = {
   sha256: string;
   width: number;
   height: number;
+  cameraLabel: string;
+  facingMode: string | null;
   cameraFps: number | null;
   transform: 'unmirrored; aspect-corrected 2D';
   calibration: 'None; dimensionless only';
@@ -164,9 +166,8 @@ export default function HandTracking({
         }
         if (data.type === 'ready') {
           const el = video.current!;
-          const settings = (el.srcObject as MediaStream)
-            .getVideoTracks()[0]
-            .getSettings();
+          const track = (el.srcObject as MediaStream).getVideoTracks()[0];
+          const settings = track.getSettings();
           row = {
             source: 'Live local camera',
             clinicalUse: false,
@@ -179,6 +180,8 @@ export default function HandTracking({
             sha256: data.manifest.sha256,
             width: el.videoWidth,
             height: el.videoHeight,
+            cameraLabel: track.label || 'Browser-selected camera',
+            facingMode: settings.facingMode ?? null,
             cameraFps: settings.frameRate ?? null,
             transform: 'unmirrored; aspect-corrected 2D',
             calibration: 'None; dimensionless only',
@@ -319,9 +322,9 @@ export function HandAnalytics({ evidence: e }: { evidence: HandEvidence }) {
           {e.model} · {e.runtime} · {e.algorithm} · {e.protocol}
         </p>
         <p>
-          {e.width} × {e.height}; camera setting{' '}
-          {e.cameraFps?.toFixed(1) ?? 'unknown'} fps. {e.transform}.{' '}
-          {e.calibration}.
+          {e.cameraLabel}; {e.facingMode ?? 'unknown facing mode'}; {e.width} ×{' '}
+          {e.height}; camera setting {e.cameraFps?.toFixed(1) ?? 'unknown'} fps.{' '}
+          {e.transform}. {e.calibration}.
         </p>
         <p className="care-hash">SHA-256: {e.sha256}</p>
       </details>

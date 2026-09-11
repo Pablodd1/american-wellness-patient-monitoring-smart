@@ -4,11 +4,13 @@ Status: synthetic demonstration only. Do not enter protected health information 
 
 ## Test purpose
 
-Confirm that a patient with motor, vision, hearing or cognitive support needs—or a caregiver acting with them—can start, understand, stop and complete the guided check-in on a phone. This test measures usability and acquisition behavior. It does not test clinical accuracy, emergency response, Medicare billing eligibility or HIPAA compliance.
+Confirm that a patient with motor, vision, hearing or cognitive support needs—or a caregiver acting with them—can start, understand, stop and complete the guided check-in on the standardized patient endpoint. This test measures usability and acquisition behavior. It does not test clinical accuracy, emergency response, Medicare billing eligibility or HIPAA compliance.
 
 ## Setup
 
-- Use a supported phone and a stable phone stand or caregiver-held position.
+- Use the exact pilot tablet, browser, operating-system version and weighted stand recorded in the test sheet. Test a phone separately as a fallback configuration.
+- Place the tablet in landscape at the protocol-defined height and distance. Turn off Center Stage/auto-framing, Portrait/background blur, visual filters, digital zoom and automatic camera switching.
+- Mark the stand and participant positions. Lock the stand, keep its base and every cable outside the task area, and do not allow anyone to hold or move it during acquisition.
 - Keep the participant seated with the caregiver or moderator present.
 - Open Patient demo and select **Load synthetic test plan**.
 - Ask the participant to think aloud. The moderator should not explain a control unless the participant becomes stuck or unsafe.
@@ -20,14 +22,16 @@ Confirm that a patient with motor, vision, hearing or cognitive support needs—
 2. Complete it as the caregiver and confirm the record says Caregiver reported.
 3. Enable Larger text, Higher contrast and Read this step; verify every task still works without speech.
 4. Decline camera or microphone permission and finish with buttons.
-5. If the participant elects to test the camera, try hand, face-framing and seated-body-framing modes one at a time. Rotate the phone and confirm that turning devices off ends capture. Do not request expressions, speech, standing or walking.
+5. If the participant elects to test the camera, try hand, face-framing and seated-body-framing modes one at a time in the fixed landscape position. Confirm that turning devices off ends capture. Do not request expressions, speech, standing or walking.
 6. Select Something feels worse. Confirm the device step is skipped, the stop state is clear and no notification or emergency call is implied.
 7. During a routine flow, use **Stop · I need help** and confirm it stays available without speech.
 8. After completion, answer Easy / Some help / Hard, then open Clinic demo and run the independent double-check.
 
 ## Record for each session
 
-- phone/browser and orientation;
+- endpoint model, asset ID, operating-system/browser versions and orientation;
+- stand model, camera height, patient distance and floor-mark placement;
+- selected camera label, resolution, frame rate and whether all camera effects were disabled;
 - patient or caregiver role;
 - completion or abandonment;
 - check-in duration shown in Clinic demo;
@@ -47,5 +51,6 @@ Confirm that a patient with motor, vision, hearing or cognitive support needs—
 - The clinic double-check never displays Approved; safety, disagreement and missing provenance stay held.
 - Every captured usability response and duration appears in the selected clinic record and case JSON export.
 - Face/body modes only report framing/landmark quality and never label a symptom, emotion, cognition, pain, diagnosis or treatment response.
+- Repositioning the stand between repeated sessions stays within the pre-specified acquisition agreement limit, and every failure to measure is retained rather than converted to a clinical result.
 
 Clinical validation requires a separate approved protocol, representative participants, specialist reference measurements, pre-specified endpoints and prospective evaluation as described in [CLINICAL-AI-VALIDATION.md](CLINICAL-AI-VALIDATION.md).

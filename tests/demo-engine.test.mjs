@@ -25,6 +25,7 @@ const usableFaceEvidence = {
   algorithm: 'visual-framing-quality-v1',
   model: 'face_landmarker.task',
   sha256: 'a'.repeat(64),
+  cameraLabel: 'Synthetic fixed camera label',
   startedAt: '2026-09-11T17:00:00.000Z',
   endedAt: '2026-09-11T17:00:10.000Z',
   endReason: 'Observation finished (sample limit)',
@@ -142,6 +143,15 @@ test('two-pass check-in review holds disagreement and incomplete camera provenan
       visualEvidence: [
         { source: 'Live local camera', protocol: 'face-framing-v1' },
       ],
+    }).comparator.status,
+    'held',
+  );
+  const { cameraLabel: _cameraLabel, ...withoutCameraIdentity } =
+    usableFaceEvidence;
+  assert.equal(
+    evaluateCheckInFixture({
+      ...base,
+      visualEvidence: [withoutCameraIdentity],
     }).comparator.status,
     'held',
   );

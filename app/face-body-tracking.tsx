@@ -36,6 +36,8 @@ export type FaceBodyEvidence = {
   sha256: string;
   width: number;
   height: number;
+  cameraLabel: string;
+  facingMode: string | null;
   cameraFps: number | null;
   calibration: 'None; normalized image coordinates only';
   endReason: string;
@@ -188,9 +190,8 @@ export default function FaceBodyTracking({
         }
         if (data.type === 'ready') {
           const element = video.current!;
-          const settings = (element.srcObject as MediaStream)
-            .getVideoTracks()[0]
-            .getSettings();
+          const track = (element.srcObject as MediaStream).getVideoTracks()[0];
+          const settings = track.getSettings();
           row = {
             source: 'Live local camera',
             clinicalUse: false,
@@ -205,6 +206,8 @@ export default function FaceBodyTracking({
             sha256: data.asset.sha256,
             width: element.videoWidth,
             height: element.videoHeight,
+            cameraLabel: track.label || 'Browser-selected camera',
+            facingMode: settings.facingMode ?? null,
             cameraFps: settings.frameRate ?? null,
             calibration: 'None; normalized image coordinates only',
             endReason: 'In progress',
@@ -368,6 +371,7 @@ export function FaceBodyAnalytics({
           {item.model} · {item.runtime} · {item.algorithm} · {item.protocol}
         </p>
         <p>
+          {item.cameraLabel}; {item.facingMode ?? 'unknown facing mode'};{' '}
           {item.width} × {item.height}; camera setting{' '}
           {item.cameraFps?.toFixed(1) ?? 'unknown'} fps. {item.calibration}.
         </p>

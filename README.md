@@ -33,6 +33,7 @@ The check runs application linting, TypeScript validation, the deterministic saf
 - [REQUIREMENTS-TRACEABILITY.md](./REQUIREMENTS-TRACEABILITY.md) — requirements-to-evidence test matrix
 - [DESIGN-NOTES.md](./DESIGN-NOTES.md) — experience and accessibility decisions
 - [PATIENT-USABILITY-TEST.md](./PATIENT-USABILITY-TEST.md) — phone/caregiver test script and acceptance criteria
+- [PATIENT-DEVICE-KIT.md](./PATIENT-DEVICE-KIT.md) — exact tablet, stand, phone, camera and pilot purchasing plan
 - [DEVICE-INTEGRATION-DECISION.md](./DEVICE-INTEGRATION-DECISION.md) — blood-pressure/scale shortlist and normalized ingestion contract
 - [CLINICAL-VISUAL-SCOPE.md](./CLINICAL-VISUAL-SCOPE.md) — clinician-supervised face, hand, body and gait scope
 

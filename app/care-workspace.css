@@ -394,6 +394,10 @@
   gap: 14px;
   margin-top: 18px;
 }
+.care-endpoint-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-bottom: 18px;
+}
 .care-device-grid article,
 .care-device-results article {
   border: 1px solid #bfd1da;
@@ -419,6 +423,11 @@
   color: #076d75;
   font-weight: 650;
   text-decoration: underline;
+}
+.care-device-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
 }
 .care-device-pipeline {
   margin: 18px 0;

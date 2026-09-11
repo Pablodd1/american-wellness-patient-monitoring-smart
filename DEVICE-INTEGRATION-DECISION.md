@@ -4,25 +4,39 @@ Status: procurement research and synthetic adapter contract. No vendor connectio
 
 ## Recommended pilot path
 
-### Blood pressure: Withings BPM Connect Pro, model WPM06
+### Blood pressure engineering unit: Withings BPM Connect, model WPM05
 
-This is the preferred first production-integration candidate. FDA 510(k) K223374 explicitly identifies WPM06 as a Class II noninvasive blood-pressure system for adult upper-arm use, with a 22–42 cm arm circumference range and cellular, Wi-Fi and Bluetooth connectivity. Withings documents preconfigured cellular devices, automatic upload, API access and real-time notifications/webhooks. The US Medical Cloud route requires a contract and signed BAA.
+Buy one consumer BPM Connect directly from Withings for the current $129.95 listed price to learn the setup flow and build an engineering adapter. It uses Wi-Fi and Bluetooth and requires the Withings app for initial setup. Use a synthetic test account and synthetic identity only. This purchase does not approve WPM05 for the production RPM program, establish a BAA, or establish that any reading is covered or billable.
+
+- [Buy Withings BPM Connect WPM05](https://www.withings.com/en-us/products/bpm-connect)
+
+### Blood pressure production candidate: Withings professional line, WPM06/WPM07
+
+Request a healthcare quote for five to ten devices covering both the previously cleared WPM06 and the current BPM Pro 2/WPM07 offering. FDA 510(k) K223374 explicitly identifies WPM06 as a Class II noninvasive blood-pressure system for adult upper-arm use, with a 22–42 cm arm circumference range and cellular, Wi-Fi and Bluetooth connectivity. Withings documents preconfigured cellular devices, automatic upload, API access and real-time notifications/webhooks. The US Medical Cloud route requires a contract and signed BAA. The current generation adds on-device questionnaires and a larger-cuff option, but the exact ordered model must be mapped to its own regulatory record before selection.
 
 - [FDA K223374 decision and summary](https://www.accessdata.fda.gov/cdrh_docs/pdf22/K223374.pdf)
+- [Withings professional BPM Connect Pro](https://wcs.withings.com/us/en/health-solutions/bpm-connect-pro)
+- [Withings professional BPM Pro 2](https://wcs.withings.com/us/en/health-solutions/bpm-pro-2)
+- [Request a Withings healthcare quote](https://www.withings.com/en-us/pages/contact-us)
 - [Withings cellular integration](https://developer.withings.com/developer-guide/v3/withings-solutions/cellular-solutions/)
 - [Withings API notifications](https://developer.withings.com/developer-guide/v3/integration-guide/public-health-data-api/data-api/notifications/notification-overview/)
 - [Withings US Medical Cloud prerequisites](https://developer.withings.com/developer-guide/v3/integration-guide/dropship-only/developer-account/create-your-accesses/)
 
 Before procurement, obtain the exact UDI and delivered SKU mapping, quote, cellular coverage/fees, API sandbox, webhook retry/idempotency behavior, BAA, security package, data-region commitment, service level, firmware/recall process, replacement workflow and cuff-size plan.
 
-### Weight: Pylo 300-LTE Weight Scale Plus — conditional candidate
+### Weight production candidate: Pylo 300-LTE Weight Scale Plus
 
-Evaluate this candidate first for integration and standing-safety review because the manufacturer specifies a wide textured standing platform, direct 4G synchronization and capacity up to 550 lb. Pylo publishes REST/JSON APIs, signed webhooks, retries and weight-reading fields. The manufacturer states that the product is FDA cleared and clinically validated, but the public research did not locate an FDA record under the trade name. Do not select or purchase it until the exact UDI, FDA-device evidence, contract review and clinician standing-safety approval are complete.
+Request a five-to-ten-unit quote from Prevounce/Pylo as the preferred scale pilot. The manufacturer specifies a wide textured standing platform, direct roaming 5G/4G LTE synchronization, a measurement range up to 551.2 lb and direct-to-patient fulfillment. Pylo publishes REST/JSON APIs, signed webhooks, retries and weight-reading fields.
+
+The exact federal AccessGUDID record is now identified: primary DI 00860004709510, model 300-LTE, manufacturer Prevounce Health LLC, FDA product code FRI, Class I and 510(k)-exempt, with no premarket submission number. The vendor product page calls the scale “FDA cleared.” Procurement must require a written explanation and corrected claim language because that phrase does not match the public federal record. Preserve the federal record and the exact delivered label in the purchasing file.
 
 - [Pylo 300-LTE Weight Scale Plus](https://www.pylo.com/devices/300-lte/)
+- [Prevounce product and device consultation](https://www.prevounce.com/devices/pylo-300-lte-weight-scale)
+- [Federal AccessGUDID record: DI 00860004709510](https://accessgudid.nlm.nih.gov/devices/00860004709510)
 - [Pylo API and HMAC webhooks](https://docs.pylo.com/)
+- [Pylo patient-kit BAA route](https://www.pylo.com/patient_kits/)
 
-The clinician must define whether assistance is required for weighing. Never combine standing on a scale with gait, stance or balance exercises.
+Before purchase, obtain the quote for hardware, cellular service, API access, fulfillment, replacements and returns; execute the BAA; test carrier coverage and the sandbox; and have the clinician define whether assistance is required for weighing. Never combine standing on a scale with gait, stance or balance exercises.
 
 ## Alternatives to quote
 
@@ -31,9 +45,11 @@ The clinician must define whether assistance is required for weighing. Never com
 | BP 2            | A&D Medical UA-1020CEL                        | Direct multi-network cellular upload and documented API; FDA listing includes the model family   | Exact delivered SKU/UDI-to-clearance mapping, BAA, API/security package and total recurring cost                                     |
 | Combined vendor | Tenovi BPM Gen 3 plus cellular scale          | One gateway and JSON webhook integration for multiple device types; avoids patient phone pairing | Exact ordered SKU mapping, executed BAA, gateway coverage, current API limits and quote; native FHIR/HL7 is described as future work |
 | Turnkey         | OMRON VitalSight HEM-9210T/BP9310T plus scale | Established hub-based clinical workflow                                                          | Written API/EHR specification, BAA, exact device mapping and pricing                                                                 |
-| Scale 2         | Smart Meter iScale Plus                       | Wide non-slip cellular scale, published UDI-DI and BAA route                                     | Carrier coverage, API sandbox, current GUDID/classification evidence and quote                                                       |
+| Scale 2         | Smart Meter iScale Plus                       | Wide non-slip cellular scale, published UDI-DI, BAA route and two-year warranty                  | AT&T coverage at patient homes, API sandbox, current GUDID/classification evidence and full recurring-cost quote                     |
 
 Low-cost Bluetooth devices can support engineering tests, but patient-phone pairing, app accounts and background synchronization add failure points for this population. A manually copied reading must never be relabeled as an automatic device transmission.
+
+Patient tablets, stands, phone fallbacks and computer cameras are specified separately in [PATIENT-DEVICE-KIT.md](PATIENT-DEVICE-KIT.md). The endpoint camera is part of the measurement configuration and must be identified, fixed and validated; it is not itself an RPM physiologic device.
 
 ## Medicare and regulatory boundary
 

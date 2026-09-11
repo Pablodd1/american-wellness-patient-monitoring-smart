@@ -38,7 +38,7 @@ const plans = {
     condition: 'Ataxia',
     task: 'Seated hand check',
     detail:
-      'Sit in a supported chair. Keep your phone steady. Your caregiver stays nearby.',
+      'Sit in a supported chair. Your tablet stays in landscape on its locked stand. Your caregiver stays nearby.',
   },
   mobility: {
     title: 'Movement support',
@@ -737,6 +737,13 @@ export default function CareWorkspace() {
                 <p className="care-hint">
                   Optional local devices. No raw video or audio is recorded or
                   uploaded. Camera and mic turn off when you leave or finish.
+                </p>
+                <p className="care-alert">
+                  Place the tablet on a stable stand in landscape at eye level.
+                  For measurement, turn off Center Stage or auto-framing,
+                  Portrait/background blur, filters and digital zoom. A
+                  caregiver should position the device before you begin; do not
+                  hold it. Stay seated for every camera check in this demo.
                 </p>
                 <div className="care-choices">
                   <Button
