@@ -37,10 +37,14 @@ self.onmessage = async ({ data: message }) => {
       );
       self.postMessage({ type: 'ready', manifest });
     } else if (message.type === 'frame' && detector) {
+      const inferenceStartedAt = performance.now();
       const result = detector.detectForVideo(message.bitmap, message.timeMs);
+      const inferenceMs = performance.now() - inferenceStartedAt;
       self.postMessage({
         type: 'result',
         timeMs: message.timeMs,
+        presentedFrames: message.presentedFrames ?? null,
+        inferenceMs,
         landmarks: result.landmarks,
       });
     }

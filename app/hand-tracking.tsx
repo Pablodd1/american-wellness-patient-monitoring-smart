@@ -14,7 +14,15 @@ import {
   summarizeHands,
 } from '@/lib/hand-metrics.mjs';
 
-type Sample = { timeMs: number; ratio: number | null; reason: string };
+type FrameScheduler = 'video-frame-callback-v1' | 'timer-currentTime-v1';
+type PresentedFrameMetadata = { presentedFrames?: number };
+type Sample = {
+  timeMs: number;
+  ratio: number | null;
+  reason: string;
+  inferenceMs: number | null;
+  presentedFrames: number | null;
+};
 export type HandEvidence = {
   source: 'Live local camera';
   clinicalUse: false;
@@ -30,12 +38,36 @@ export type HandEvidence = {
   cameraLabel: string;
   facingMode: string | null;
   cameraFps: number | null;
+  frameScheduler: FrameScheduler;
+  presentedFrameCallbackSamples: number | null;
+  presentedFrameGapsBetweenSamples: number | null;
   transform: 'unmirrored; aspect-corrected 2D';
   calibration: 'None; dimensionless only';
   endReason: string;
   summary: ReturnType<typeof summarizeHands>;
   samples: Sample[];
 };
+
+function summarizeInference(samples: Sample[]) {
+  const values = samples
+    .flatMap((sample) =>
+      sample.inferenceMs !== null && Number.isFinite(sample.inferenceMs)
+        ? [sample.inferenceMs]
+        : [],
+    )
+    .sort((left, right) => left - right);
+  const percentile = (fraction: number) =>
+    values.length
+      ? values[
+          Math.min(values.length - 1, Math.ceil(values.length * fraction) - 1)
+        ]
+      : null;
+  return {
+    samples: values.length,
+    medianMs: percentile(0.5),
+    p95Ms: percentile(0.95),
+  };
+}
 
 export default function HandTracking({
   video,
@@ -69,7 +101,9 @@ export default function HandTracking({
     let timer = 0;
     let timeout = 0;
     let maximum = 0;
+    let videoFrameCallback: number | null = null;
     let lastVideoTime = -1;
+    let lastPresentedFrames: number | null = null;
     let row: HandEvidence | null = null;
     const samples: Sample[] = [];
     function publish() {
@@ -88,6 +122,15 @@ export default function HandTracking({
       clearTimeout(timer);
       clearTimeout(timeout);
       clearTimeout(maximum);
+      const element = video.current;
+      if (
+        videoFrameCallback !== null &&
+        element &&
+        typeof element.cancelVideoFrameCallback === 'function'
+      ) {
+        element.cancelVideoFrameCallback(videoFrameCallback);
+        videoFrameCallback = null;
+      }
       worker?.terminate();
       if (row) {
         row.endedAt = new Date().toISOString();
@@ -103,7 +146,41 @@ export default function HandTracking({
       if (document.hidden) halt('Stopped when page was hidden');
     };
     document.addEventListener('visibilitychange', hide);
-    async function frame() {
+
+    function scheduleFrame(delayMs: number) {
+      if (cancelled) return;
+      clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        if (cancelled) return;
+        const element = video.current;
+        if (!element) {
+          halt('Camera stopped');
+          return;
+        }
+        if (
+          row?.frameScheduler === 'video-frame-callback-v1' &&
+          typeof element.requestVideoFrameCallback === 'function'
+        ) {
+          try {
+            videoFrameCallback = element.requestVideoFrameCallback(
+              (_now, metadata) => {
+                videoFrameCallback = null;
+                void frame(metadata);
+              },
+            );
+          } catch {
+            row.frameScheduler = 'timer-currentTime-v1';
+            row.presentedFrameCallbackSamples = null;
+            row.presentedFrameGapsBetweenSamples = null;
+            scheduleFrame(0);
+          }
+        } else {
+          void frame();
+        }
+      }, delayMs);
+    }
+
+    async function frame(metadata: PresentedFrameMetadata | null = null) {
       if (cancelled) return;
       const el = video.current;
       const stream = el?.srcObject as MediaStream | null;
@@ -114,8 +191,11 @@ export default function HandTracking({
         halt('Camera stopped');
         return;
       }
-      if (el.readyState < 2 || el.currentTime === lastVideoTime) {
-        timer = window.setTimeout(frame, 100);
+      if (
+        el.readyState < 2 ||
+        (metadata === null && el.currentTime === lastVideoTime)
+      ) {
+        scheduleFrame(100);
         return;
       }
       if (
@@ -127,6 +207,22 @@ export default function HandTracking({
       }
       // No queue: one frame in flight, at most ten sampled frames/second.
       lastVideoTime = el.currentTime;
+      let presentedFrames: number | null = null;
+      if (metadata && Number.isFinite(metadata.presentedFrames)) {
+        presentedFrames = metadata.presentedFrames!;
+        if (row && row.presentedFrameCallbackSamples !== null)
+          row.presentedFrameCallbackSamples++;
+        if (
+          row &&
+          row.presentedFrameGapsBetweenSamples !== null &&
+          lastPresentedFrames !== null &&
+          presentedFrames > lastPresentedFrames + 1
+        ) {
+          row.presentedFrameGapsBetweenSamples +=
+            presentedFrames - lastPresentedFrames - 1;
+        }
+        lastPresentedFrames = presentedFrames;
+      }
       try {
         const bitmap = await createImageBitmap(el);
         if (cancelled) {
@@ -134,7 +230,9 @@ export default function HandTracking({
           return;
         }
         const timeMs = performance.now();
-        worker.postMessage({ type: 'frame', bitmap, timeMs }, [bitmap]);
+        worker.postMessage({ type: 'frame', bitmap, timeMs, presentedFrames }, [
+          bitmap,
+        ]);
         timeout = window.setTimeout(
           () => halt('Tracking timed out; no result inferred'),
           10000,
@@ -168,6 +266,9 @@ export default function HandTracking({
           const el = video.current!;
           const track = (el.srcObject as MediaStream).getVideoTracks()[0];
           const settings = track.getSettings();
+          const usesVideoFrameCallback =
+            typeof el.requestVideoFrameCallback === 'function' &&
+            typeof el.cancelVideoFrameCallback === 'function';
           row = {
             source: 'Live local camera',
             clinicalUse: false,
@@ -183,6 +284,11 @@ export default function HandTracking({
             cameraLabel: track.label || 'Browser-selected camera',
             facingMode: settings.facingMode ?? null,
             cameraFps: settings.frameRate ?? null,
+            frameScheduler: usesVideoFrameCallback
+              ? 'video-frame-callback-v1'
+              : 'timer-currentTime-v1',
+            presentedFrameCallbackSamples: usesVideoFrameCallback ? 0 : null,
+            presentedFrameGapsBetweenSamples: usesVideoFrameCallback ? 0 : null,
             transform: 'unmirrored; aspect-corrected 2D',
             calibration: 'None; dimensionless only',
             endReason: 'In progress',
@@ -194,14 +300,23 @@ export default function HandTracking({
             () => halt('Observation finished (one-minute maximum)'),
             60000,
           );
-          void frame();
+          scheduleFrame(0);
         } else if (data.type === 'result' && row) {
           const measurement = measureHand(
             data.landmarks,
             row.width,
             row.height,
           );
-          samples.push({ timeMs: data.timeMs, ...measurement });
+          samples.push({
+            timeMs: data.timeMs,
+            inferenceMs: Number.isFinite(data.inferenceMs)
+              ? data.inferenceMs
+              : null,
+            presentedFrames: Number.isFinite(data.presentedFrames)
+              ? data.presentedFrames
+              : null,
+            ...measurement,
+          });
           setPoints(measurement.ratio === null ? [] : data.landmarks[0]);
           setStatus(
             measurement.ratio === null
@@ -214,7 +329,7 @@ export default function HandTracking({
             Date.now() - Date.parse(row.startedAt) >= 60000
           )
             halt('Observation finished (one-minute maximum)');
-          else timer = window.setTimeout(frame, 100);
+          else scheduleFrame(100);
         }
       };
       worker.postMessage({ type: 'init' });
@@ -232,8 +347,9 @@ export default function HandTracking({
       <h3>Optional hand observation</h3>
       <p>
         Stay seated with your caregiver. If comfortable, let one hand rest in
-        view. No exercise, speed target or diagnosis. Frames stay on this
-        device; derived measurements join this demo record and its export.
+        view. No exercise, speed target or diagnosis. This app does not upload
+        raw camera frames. Derived measurements join this demo record and its
+        export.
       </p>
       <Button
         variant="outline"
@@ -279,6 +395,7 @@ export default function HandTracking({
 
 export function HandAnalytics({ evidence: e }: { evidence: HandEvidence }) {
   const s = e.summary;
+  const inference = summarizeInference(e.samples);
   return (
     <div className="care-hand-analytics">
       <h3>Observation quality · not a clinical score</h3>
@@ -295,7 +412,7 @@ export function HandAnalytics({ evidence: e }: { evidence: HandEvidence }) {
           {s.effectiveSampleFps?.toFixed(1) ?? '—'} samples/s
         </dd>
         <dt>Sampling gaps &gt; 0.5 s</dt>
-        <dd>{s.gapsOver500ms} · camera dropped-frame count unavailable</dd>
+        <dd>{s.gapsOver500ms} · elapsed gaps between returned samples only</dd>
         <dt>Mean thumb–index / palm-width ratio</dt>
         <dd>
           {s.meanAperture?.toFixed(3) ?? 'Not measured'} · dimensionless,
@@ -325,6 +442,20 @@ export function HandAnalytics({ evidence: e }: { evidence: HandEvidence }) {
           {e.cameraLabel}; {e.facingMode ?? 'unknown facing mode'}; {e.width} ×{' '}
           {e.height}; camera setting {e.cameraFps?.toFixed(1) ?? 'unknown'} fps.{' '}
           {e.transform}. {e.calibration}.
+        </p>
+        <p>
+          Scheduler {e.frameScheduler}. Local worker inference:{' '}
+          {inference.medianMs?.toFixed(1) ?? 'unavailable'} ms median,{' '}
+          {inference.p95Ms?.toFixed(1) ?? 'unavailable'} ms p95 across{' '}
+          {inference.samples} returned sampled frames.
+        </p>
+        <p>
+          {e.presentedFrameGapsBetweenSamples === null
+            ? 'Browser-presented-frame gap counts are unavailable on the timer fallback.'
+            : `${e.presentedFrameGapsBetweenSamples} browser-presented frames occurred between ${e.presentedFrameCallbackSamples} sampled callbacks.`}{' '}
+          This includes intentionally unsampled frames while rate-limited or
+          waiting for inference; it is not a camera hardware drop count or a
+          clinical measure.
         </p>
         <p className="care-hash">SHA-256: {e.sha256}</p>
       </details>

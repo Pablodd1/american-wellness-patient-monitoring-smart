@@ -15,7 +15,9 @@ import {
 import { Button } from '@/components/ui/button';
 import './care-workspace.css';
 import AboutCare from './about-care';
-import VisionEngineCheck from './vision-engine-check';
+import VisionEngineCheck, {
+  type VisionReadinessRecord,
+} from './vision-engine-check';
 import DeviceReadiness from './device-readiness';
 import ClinicIntake, { downloadJson, type Baseline } from './clinic-intake';
 import HandTracking, {
@@ -76,6 +78,7 @@ type Session = {
   microphone: string;
   handEvidence: HandEvidence | null;
   visualEvidence: FaceBodyEvidence[];
+  visionReadiness: VisionReadinessRecord | null;
   durationSeconds: number | null;
   usability: 'Easy' | 'Some help' | 'Hard' | null;
 };
@@ -140,6 +143,7 @@ export default function CareWorkspace() {
   const video = useRef<HTMLVideoElement>(null);
   const handEvidence = useRef<HandEvidence | null>(null);
   const visualEvidence = useRef<FaceBodyEvidence[]>([]);
+  const visionReadiness = useRef<VisionReadinessRecord | null>(null);
   const stopTracking = useRef<(reason: string) => void>(() => {});
   const stopFaceBodyTracking = useRef<(reason: string) => void>(() => {});
   const cameraStream = useRef<MediaStream | null>(null);
@@ -251,7 +255,15 @@ export default function CareWorkspace() {
     try {
       const media = await navigator.mediaDevices.getUserMedia(
         kind === 'camera'
-          ? { video: { facingMode: 'user' }, audio: false }
+          ? {
+              video: {
+                facingMode: { ideal: 'user' },
+                width: { ideal: 1280 },
+                height: { ideal: 720 },
+                frameRate: { ideal: 30, max: 30 },
+              },
+              audio: false,
+            }
           : { audio: true, video: false },
       );
       if (ticket !== generation.current) {
@@ -335,6 +347,7 @@ export default function CareWorkspace() {
             ? 'Safety stop'
             : 'Check-in finished',
       })),
+      visionReadiness: visionReadiness.current,
       durationSeconds:
         startedAt.current === null
           ? null
@@ -625,6 +638,7 @@ export default function CareWorkspace() {
                   onClick={() => {
                     handEvidence.current = null;
                     visualEvidence.current = [];
+                    visionReadiness.current = null;
                     startedAt.current = performance.now();
                     log(
                       'Check-in started',
@@ -710,6 +724,16 @@ export default function CareWorkspace() {
             )}
             {step === 3 && (
               <>
+                <VisionEngineCheck
+                  patient
+                  onComplete={(record) => {
+                    visionReadiness.current = record;
+                    log(
+                      'Device vision readiness checked',
+                      `${record.recommendation.id}; camera stayed off.`,
+                    );
+                  }}
+                />
                 <section
                   className="care-patient-devices"
                   aria-label="Blood pressure and weight device status"
@@ -1014,6 +1038,12 @@ export default function CareWorkspace() {
                               .join(', ')}`
                           : 'Not acquired'}
                       </dd>
+                      <dt>Patient-device vision check</dt>
+                      <dd>
+                        {s.visionReadiness
+                          ? `${s.visionReadiness.recommendation.label} · ${new Date(s.visionReadiness.capabilities.checkedAt).toLocaleString()}`
+                          : 'Not run'}
+                      </dd>
                       <dt>Review state</dt>
                       <dd>{s.status}</dd>
                       <dt>Check-in duration</dt>
@@ -1062,6 +1092,7 @@ export default function CareWorkspace() {
                             protocol: `${s.profile}-v1`,
                             handEvidence: s.handEvidence,
                             visualEvidence: s.visualEvidence,
+                            visionReadiness: s.visionReadiness,
                           });
                           setDualReviews((old) => ({ ...old, [s.id]: review }));
                           setEvents((old) => [

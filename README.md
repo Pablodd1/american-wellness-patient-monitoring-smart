@@ -2,7 +2,7 @@
 
 Interactive, synthetic-data prototype for a physician-office remote patient and remote therapeutic monitoring workflow. It demonstrates patient/caregiver guidance, safety stops, scoped evidence retrieval, independent review fixtures, care coordination, and an auditable in-session event trail.
 
-This repository is **not** a production clinical system. It now includes experimental local hand, face-framing and seated-body-framing checks plus synthetic connected-device adapters, but no validated clinical interpretation, live vendor connection, telemedicine, messaging, emergency dispatch, PHI storage, claim submission, or determination that an event is compliant, covered, qualifying, or billable. See [VISION-MVP.md](VISION-MVP.md) for the implemented pipeline, model choices, limitations and validation gates.
+This repository is **not** a production clinical system. It now includes experimental local hand, face-framing and seated-body-framing checks plus synthetic connected-device adapters, but no validated clinical interpretation, live vendor connection, telemedicine, messaging, emergency dispatch, PHI storage, claim submission, or determination that an event is compliant, covered, qualifying, or billable. See [VISION-MVP.md](VISION-MVP.md) for the implemented pipeline and [DEVICE-ADAPTIVE-VISION.md](DEVICE-ADAPTIVE-VISION.md) for the laptop, phone and tablet camera plan.
 
 ## Run locally
 
@@ -36,5 +36,6 @@ The check runs application linting, TypeScript validation, the deterministic saf
 - [PATIENT-DEVICE-KIT.md](./PATIENT-DEVICE-KIT.md) — exact tablet, stand, phone, camera and pilot purchasing plan
 - [DEVICE-INTEGRATION-DECISION.md](./DEVICE-INTEGRATION-DECISION.md) — blood-pressure/scale shortlist and normalized ingestion contract
 - [CLINICAL-VISUAL-SCOPE.md](./CLINICAL-VISUAL-SCOPE.md) — clinician-supervised face, hand, body and gait scope
+- [DEVICE-ADAPTIVE-VISION.md](./DEVICE-ADAPTIVE-VISION.md) — camera negotiation, benchmark, model comparison and profile-lock plan
 
 Before any billing-related release, verify current official CMS guidance, the applicable Medicare contractor guidance, payer rules, jurisdiction, and current code descriptors. Human compliance, coding, and clinical owners remain responsible for approval.

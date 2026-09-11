@@ -35,6 +35,12 @@ const usableFaceEvidence = {
     coveragePercent: 80,
   },
 };
+const usableVisionReadiness = {
+  schemaVersion: 'device-vision-readiness-v1',
+  recommendation: { id: 'local-landmarks-standard-v1' },
+  capabilities: { checkedAt: '2026-09-11T16:59:00.000Z' },
+  engines: [{ ok: true }, { ok: true }, { ok: true }],
+};
 test('retrieval excludes another patient and another organization before ranking', () => {
   const docs = [
     ...patientEvidence,
@@ -167,6 +173,7 @@ test('two-pass check-in review preserves modality and holds unusable acquisition
   const usable = evaluateCheckInFixture({
     ...base,
     visualEvidence: [usableFaceEvidence],
+    visionReadiness: usableVisionReadiness,
   });
   assert.equal(usable.comparator.status, 'review');
   assert.equal(usable.comparator.acquisitionUsable, true);
@@ -181,10 +188,37 @@ test('two-pass check-in review preserves modality and holds unusable acquisition
     const result = evaluateCheckInFixture({
       ...base,
       visualEvidence: [{ ...usableFaceEvidence, summary }],
+      visionReadiness: usableVisionReadiness,
     });
     assert.equal(result.comparator.status, 'held');
     assert.equal(result.comparator.acquisitionUsable, false);
   }
+});
+test('camera evidence requires a passed patient-device readiness record', () => {
+  const input = {
+    safetyHold: false,
+    actor: 'Patient',
+    symptom: 'About the same',
+    profile: 'ataxia',
+    protocol: 'ataxia-v1',
+    visualEvidence: [usableFaceEvidence],
+  };
+  const missing = evaluateCheckInFixture(input);
+  assert.equal(missing.comparator.status, 'held');
+  assert.equal(missing.comparator.readinessComplete, false);
+  const failed = evaluateCheckInFixture({
+    ...input,
+    visionReadiness: {
+      ...usableVisionReadiness,
+      recommendation: { id: 'manual-check-in-v1' },
+    },
+  });
+  assert.equal(failed.comparator.status, 'held');
+  const passed = evaluateCheckInFixture({
+    ...input,
+    visionReadiness: usableVisionReadiness,
+  });
+  assert.equal(passed.comparator.status, 'review');
 });
 test('opt-out overrides consent for every reminder channel', () => {
   for (const channel of ['SMS', 'Email'])

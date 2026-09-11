@@ -60,11 +60,15 @@ self.onmessage = async ({ data: message }) => {
             });
       self.postMessage({ type: 'ready', asset, runtime: manifest.runtime });
     } else if (message.type === 'frame' && detector && mode) {
+      const inferenceStartedAt = performance.now();
       const result = detector.detectForVideo(message.bitmap, message.timeMs);
+      const inferenceMs = performance.now() - inferenceStartedAt;
       self.postMessage({
         type: 'result',
         mode,
         timeMs: message.timeMs,
+        presentedFrames: message.presentedFrames ?? null,
+        inferenceMs,
         landmarks: mode === 'face' ? result.faceLandmarks : result.landmarks,
       });
     }
