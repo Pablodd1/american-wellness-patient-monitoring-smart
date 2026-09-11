@@ -364,11 +364,11 @@ export default function CareWorkspace() {
               onClick={() =>
                 downloadJson('american-wellness-case-report.json', {
                   schemaVersion: 1,
-                  synthetic: !sessions.some(
+                  synthetic: true,
+                  syntheticPatient: true,
+                  containsLiveDeviceMeasurements: sessions.some(
                     (session) => session.handEvidence !== null,
                   ),
-                  syntheticPatient: true,
-                  mayContainLiveDeviceMeasurements: true,
                   exportedAt: new Date().toISOString(),
                   patientId: 'demo-jordan',
                   baseline,
