@@ -2,7 +2,7 @@
 
 ## Scope
 
-Vision update: the coordination profile now includes optional local hand tracking and descriptive acquisition analytics. See [VISION-MVP.md](VISION-MVP.md) for the current camera workflow. The clinic's no-camera engine check verifies loading using a blank frame. Optional live hand measurements are distinguished from the synthetic patient record; the broader clinical AI pipeline remains disconnected.
+Vision update: the workflow now includes optional local hand, face-framing and seated-body-framing checks with descriptive acquisition analytics. See [VISION-MVP.md](VISION-MVP.md) for the current camera workflow. The clinic's no-camera engine check verifies all three models using blank frames. Optional live camera measurements are distinguished from the synthetic patient record; the broader clinical AI pipeline remains disconnected.
 
 Three surfaces share a single synthetic case: explanatory website, patient/caregiver check-in and clinic administration/review. The prototype now opens on the patient surface. A tester can load the synthetic plan without completing clinic setup, and the completion screen records elapsed usability time and an Easy / Some help / Hard response. This is a demonstration MVP, not the production patient-data environment described in ARCHITECTURE.md. State stays in the open page; refresh clears it. Exports allow the presenter to retain demonstration evidence. No authentication or cross-device synchronization is implemented.
 
@@ -10,12 +10,13 @@ Three surfaces share a single synthetic case: explanatory website, patient/careg
 
 1. In Patient demo, select **Load synthetic test plan**. Choose patient or caregiver and try larger text, contrast and read-aloud.
 2. Complete an About the same / Better today check-in. The optional camera preview and hand tracker run locally. Provide an ease response on the completion screen.
-3. Open Clinic demo. Inspect the new queue item, duration, usability response and device provenance. Select **Run independent double-check** to execute the scripted two-pass evidence-state fixture. Agreement reaches clinician review only.
+3. Open Clinic demo. Inspect the new queue item, duration, usability response and camera provenance. Select **Run independent double-check** to execute the scripted two-pass evidence-state fixture. Agreement reaches clinician review only.
 4. Enter a demo clinician note and record the disposition.
 5. For the full intake path, open About the service and select Start the clinic demo. Confirm the three demonstration enrollment checks, preview the baseline, accept it with a demo reviewer name and assign the plan.
 6. Preview and accept the synthetic follow-up. Its 10% numeric difference is deliberately generated sample data, not a measured improvement or treatment effect.
 7. Export comparison evidence and the case report. Both are JSON files; no EHR delivery occurs. The case export includes the scripted dual-review output and usability response.
 8. Start another patient check-in and report Something feels worse. The device step is skipped and a review flag is created. The dual-review fixture must hold the result. Review does not release the patient safety hold. Refresh starts a fresh demo.
+9. In Clinic demo, inspect Connected device readiness and run the normalized synthetic-reading test. The displayed blood pressure and weight are fixtures, not patient data or a live vendor connection.
 
 ## Import contract
 

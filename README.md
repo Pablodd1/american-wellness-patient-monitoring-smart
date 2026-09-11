@@ -2,7 +2,7 @@
 
 Interactive, synthetic-data prototype for a physician-office remote patient and remote therapeutic monitoring workflow. It demonstrates patient/caregiver guidance, safety stops, scoped evidence retrieval, independent review fixtures, care coordination, and an auditable in-session event trail.
 
-This repository is **not** a production clinical system. It now includes experimental local hand tracking, but no validated clinical interpretation, telemedicine, messaging, emergency dispatch, PHI storage, claim submission, or determination that an event is compliant, covered, qualifying, or billable. See [VISION-MVP.md](VISION-MVP.md) for the implemented pipeline, model choices, limitations and validation gates.
+This repository is **not** a production clinical system. It now includes experimental local hand, face-framing and seated-body-framing checks plus synthetic connected-device adapters, but no validated clinical interpretation, live vendor connection, telemedicine, messaging, emergency dispatch, PHI storage, claim submission, or determination that an event is compliant, covered, qualifying, or billable. See [VISION-MVP.md](VISION-MVP.md) for the implemented pipeline, model choices, limitations and validation gates.
 
 ## Run locally
 
@@ -33,5 +33,7 @@ The check runs application linting, TypeScript validation, the deterministic saf
 - [REQUIREMENTS-TRACEABILITY.md](./REQUIREMENTS-TRACEABILITY.md) — requirements-to-evidence test matrix
 - [DESIGN-NOTES.md](./DESIGN-NOTES.md) — experience and accessibility decisions
 - [PATIENT-USABILITY-TEST.md](./PATIENT-USABILITY-TEST.md) — phone/caregiver test script and acceptance criteria
+- [DEVICE-INTEGRATION-DECISION.md](./DEVICE-INTEGRATION-DECISION.md) — blood-pressure/scale shortlist and normalized ingestion contract
+- [CLINICAL-VISUAL-SCOPE.md](./CLINICAL-VISUAL-SCOPE.md) — clinician-supervised face, hand, body and gait scope
 
 Before any billing-related release, verify current official CMS guidance, the applicable Medicare contractor guidance, payer rules, jurisdiction, and current code descriptors. Human compliance, coding, and clinical owners remain responsible for approval.

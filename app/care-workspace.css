@@ -134,6 +134,27 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   margin-bottom: 0;
 }
+.care-patient-devices {
+  border: 1px solid #b9d0da;
+  border-radius: 14px;
+  padding: 16px;
+  margin: 18px 0;
+  background: #f5f9fb;
+}
+.care-patient-devices > strong {
+  display: block;
+}
+.care-patient-devices > div {
+  display: grid;
+  gap: 6px;
+}
+.care-patient-devices span {
+  color: #486574;
+  font-size: 0.875em;
+}
+.care-observation-tabs {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
 .care-primary {
   width: 100%;
   margin: 16px 0;
@@ -367,6 +388,53 @@
   grid-column: 1 / -1;
   margin: 0;
 }
+.care-device-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 18px;
+}
+.care-device-grid article,
+.care-device-results article {
+  border: 1px solid #bfd1da;
+  border-radius: 14px;
+  padding: 16px;
+  background: #f5f9fb;
+}
+.care-device-grid small,
+.care-device-results small,
+.care-device-results span {
+  display: block;
+}
+.care-device-grid small {
+  color: #476574;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.care-device-grid h3 {
+  margin: 8px 0;
+}
+.care-device-grid a {
+  color: #076d75;
+  font-weight: 650;
+  text-decoration: underline;
+}
+.care-device-pipeline {
+  margin: 18px 0;
+  border-left: 4px solid #087c83;
+  padding: 14px 18px;
+  background: #eef8f7;
+}
+.care-device-results {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 16px;
+}
+.care-device-results span {
+  margin: 6px 0;
+}
 .care-capabilities {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
@@ -555,7 +623,10 @@
     grid-template-columns: 1fr;
   }
   .care-usability .care-choices,
-  .care-review-results {
+  .care-observation-tabs,
+  .care-review-results,
+  .care-device-grid,
+  .care-device-results {
     grid-template-columns: 1fr;
   }
 }

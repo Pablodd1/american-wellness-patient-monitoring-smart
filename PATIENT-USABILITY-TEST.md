@@ -20,7 +20,7 @@ Confirm that a patient with motor, vision, hearing or cognitive support needs—
 2. Complete it as the caregiver and confirm the record says Caregiver reported.
 3. Enable Larger text, Higher contrast and Read this step; verify every task still works without speech.
 4. Decline camera or microphone permission and finish with buttons.
-5. If the participant elects to test the camera, rotate the phone and confirm that turning devices off ends capture.
+5. If the participant elects to test the camera, try hand, face-framing and seated-body-framing modes one at a time. Rotate the phone and confirm that turning devices off ends capture. Do not request expressions, speech, standing or walking.
 6. Select Something feels worse. Confirm the device step is skipped, the stop state is clear and no notification or emergency call is implied.
 7. During a routine flow, use **Stop · I need help** and confirm it stays available without speech.
 8. After completion, answer Easy / Some help / Hard, then open Clinic demo and run the independent double-check.
@@ -46,5 +46,6 @@ Confirm that a patient with motor, vision, hearing or cognitive support needs—
 - The active step receives keyboard/screen-reader focus after navigation.
 - The clinic double-check never displays Approved; safety, disagreement and missing provenance stay held.
 - Every captured usability response and duration appears in the selected clinic record and case JSON export.
+- Face/body modes only report framing/landmark quality and never label a symptom, emotion, cognition, pain, diagnosis or treatment response.
 
 Clinical validation requires a separate approved protocol, representative participants, specialist reference measurements, pre-specified endpoints and prospective evaluation as described in [CLINICAL-AI-VALIDATION.md](CLINICAL-AI-VALIDATION.md).

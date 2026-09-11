@@ -92,8 +92,8 @@ export default function AboutCare({
         <h2>What this MVP demonstrates</h2>
         <p>
           Evaluation import and validation, baseline approval, plan assignment,
-          accessible check-ins, experimental local hand tracking, provider
-          review and JSON report export work in the same open page.
+          accessible check-ins, experimental local hand/face/body tracking,
+          provider review and JSON report export work in the same open page.
         </p>
         <p>
           Separate verified accounts, shared server storage, EHR transfer, PDF

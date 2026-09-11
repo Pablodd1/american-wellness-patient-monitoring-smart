@@ -17,6 +17,7 @@ export const metadata: Metadata = {
   title: 'American Wellness Patient Monitoring Smart',
   description:
     'Patient, caregiver, and clinical operations prototype for supervised remote monitoring.',
+  icons: { icon: '/favicon.svg' },
 };
 
 export default function RootLayout({

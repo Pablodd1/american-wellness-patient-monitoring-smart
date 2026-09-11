@@ -16,14 +16,17 @@ import { Button } from '@/components/ui/button';
 import './care-workspace.css';
 import AboutCare from './about-care';
 import VisionEngineCheck from './vision-engine-check';
+import DeviceReadiness from './device-readiness';
 import ClinicIntake, { downloadJson, type Baseline } from './clinic-intake';
 import HandTracking, {
   HandAnalytics,
   type HandEvidence,
 } from './hand-tracking';
-import {
-  evaluateCheckInFixture,
-} from '@/lib/demo-engine.mjs';
+import FaceBodyTracking, {
+  FaceBodyAnalytics,
+  type FaceBodyEvidence,
+} from './face-body-tracking';
+import { evaluateCheckInFixture } from '@/lib/demo-engine.mjs';
 import {
   exampleEvaluation,
   parseEvaluation,
@@ -72,6 +75,7 @@ type Session = {
   camera: string;
   microphone: string;
   handEvidence: HandEvidence | null;
+  visualEvidence: FaceBodyEvidence[];
   durationSeconds: number | null;
   usability: 'Easy' | 'Some help' | 'Hard' | null;
 };
@@ -89,8 +93,8 @@ const capabilities = [
   ],
   [
     'Movement',
-    'Local hand landmarks, projected thumb–index/palm ratio and sampling quality',
-    'Experimental hand tracking available; body tracking not connected',
+    'Local hand and seated-body landmarks with deterministic acquisition quality',
+    'Experimental hand and seated-body tracking available; no clinical score',
   ],
   [
     'Speech',
@@ -99,8 +103,8 @@ const capabilities = [
   ],
   [
     'Vision review',
-    'Framing, occlusion, task completion and evidence-linked observations',
-    'Requires model integration and clinician review',
+    'Face and body framing, missingness and evidence-linked observations',
+    'Experimental local framing checks available; clinician review required',
   ],
 ];
 
@@ -127,12 +131,17 @@ export default function CareWorkspace() {
   const [notice, setNotice] = useState('');
   const [camera, setCamera] = useState('Off');
   const [microphone, setMicrophone] = useState('Off');
+  const [observationPanel, setObservationPanel] = useState<
+    'hand' | 'face-body'
+  >('hand');
   const [level, setLevel] = useState(0);
   const [note, setNote] = useState('');
   const [selected, setSelected] = useState<number | null>(null);
   const video = useRef<HTMLVideoElement>(null);
   const handEvidence = useRef<HandEvidence | null>(null);
+  const visualEvidence = useRef<FaceBodyEvidence[]>([]);
   const stopTracking = useRef<(reason: string) => void>(() => {});
+  const stopFaceBodyTracking = useRef<(reason: string) => void>(() => {});
   const cameraStream = useRef<MediaStream | null>(null);
   const micStream = useRef<MediaStream | null>(null);
   const context = useRef<AudioContext | null>(null);
@@ -168,6 +177,7 @@ export default function CareWorkspace() {
   }
   function releaseMedia() {
     stopTracking.current?.('Devices stopped');
+    stopFaceBodyTracking.current?.('Devices stopped');
     generation.current++;
     cameraStream.current?.getTracks().forEach((t) => t.stop());
     micStream.current?.getTracks().forEach((t) => t.stop());
@@ -292,6 +302,9 @@ export default function CareWorkspace() {
   }
   function finish(stopped = false) {
     stopTracking.current?.(stopped ? 'Safety stop' : 'Check-in finished');
+    stopFaceBodyTracking.current?.(
+      stopped ? 'Safety stop' : 'Check-in finished',
+    );
     const row: Session = {
       id: ++sequence.current,
       time: new Date().toISOString(),
@@ -313,6 +326,15 @@ export default function CareWorkspace() {
                 : 'Check-in finished',
           }
         : null,
+      visualEvidence: visualEvidence.current.map((item) => ({
+        ...item,
+        endedAt: item.endedAt ?? new Date().toISOString(),
+        endReason: item.endedAt
+          ? item.endReason
+          : stopped
+            ? 'Safety stop'
+            : 'Check-in finished',
+      })),
       durationSeconds:
         startedAt.current === null
           ? null
@@ -328,7 +350,7 @@ export default function CareWorkspace() {
       stopped ? 'Safety stop' : 'Check-in completed',
       stopped
         ? 'Participant requested a stop. No automatic resume; review required.'
-        : 'Self-report captured; any local hand observations are experimental, not clinical measurements.',
+        : 'Self-report captured; any local camera observations are experimental, not clinical measurements.',
     );
     setHeld(stopped);
     setStep(4);
@@ -420,8 +442,17 @@ export default function CareWorkspace() {
                   schemaVersion: 1,
                   synthetic: true,
                   syntheticPatient: true,
-                  containsLiveDeviceMeasurements: sessions.some(
-                    (session) => session.handEvidence !== null,
+                  containsLiveCameraEvidence: sessions.some(
+                    (session) =>
+                      session.handEvidence !== null ||
+                      session.visualEvidence.length > 0,
+                  ),
+                  containsUsableLiveCameraEvidence: sessions.some(
+                    (session) =>
+                      (session.handEvidence?.summary.usable ?? 0) > 0 ||
+                      session.visualEvidence.some(
+                        (item) => item.summary.usable > 0,
+                      ),
                   ),
                   exportedAt: new Date().toISOString(),
                   patientId: 'demo-jordan',
@@ -433,8 +464,8 @@ export default function CareWorkspace() {
                   limitations: [
                     'Session-local demonstration',
                     'No authenticated clinical signatures',
-                    'Local hand tracking is experimental; no clinical interpretation or speech model',
-                    'Synthetic patient identity; each hand observation is explicitly labelled live, not synthetic',
+                    'Local hand, face and body tracking are experimental; no clinical interpretation or speech model',
+                    'Synthetic patient identity; each camera observation is explicitly labelled live, not synthetic',
                   ],
                 })
               }
@@ -593,6 +624,7 @@ export default function CareWorkspace() {
                   className="care-primary"
                   onClick={() => {
                     handEvidence.current = null;
+                    visualEvidence.current = [];
                     startedAt.current = performance.now();
                     log(
                       'Check-in started',
@@ -678,6 +710,21 @@ export default function CareWorkspace() {
             )}
             {step === 3 && (
               <>
+                <section
+                  className="care-patient-devices"
+                  aria-label="Blood pressure and weight device status"
+                >
+                  <strong>Blood pressure and weight device status</strong>
+                  <p>
+                    No cuff or scale is assigned in this synthetic demo. A
+                    production device would transmit automatically after office
+                    enrollment. Do not type or copy a reading here.
+                  </p>
+                  <div>
+                    <span>Blood-pressure cuff · not connected</span>
+                    <span>Weight scale · not connected</span>
+                  </div>
+                </section>
                 <div className="care-preview">
                   <video
                     ref={video}
@@ -720,11 +767,41 @@ export default function CareWorkspace() {
                   />
                 </label>
                 {profile === 'ataxia' && (
+                  <div className="care-choices care-observation-tabs">
+                    <Button
+                      variant={
+                        observationPanel === 'hand' ? 'default' : 'outline'
+                      }
+                      aria-pressed={observationPanel === 'hand'}
+                      onClick={() => setObservationPanel('hand')}
+                    >
+                      Hand observation
+                    </Button>
+                    <Button
+                      variant={
+                        observationPanel === 'face-body' ? 'default' : 'outline'
+                      }
+                      aria-pressed={observationPanel === 'face-body'}
+                      onClick={() => setObservationPanel('face-body')}
+                    >
+                      Face / seated body
+                    </Button>
+                  </div>
+                )}
+                {profile === 'ataxia' && observationPanel === 'hand' && (
                   <HandTracking
                     video={video}
                     cameraOn={camera.startsWith('On')}
                     evidence={handEvidence}
                     shutdown={stopTracking}
+                  />
+                )}
+                {(profile !== 'ataxia' || observationPanel === 'face-body') && (
+                  <FaceBodyTracking
+                    video={video}
+                    cameraOn={camera.startsWith('On')}
+                    evidence={visualEvidence}
+                    shutdown={stopFaceBodyTracking}
                   />
                 )}
                 <p>No clinical movement or speech score is calculated.</p>
@@ -854,6 +931,21 @@ export default function CareWorkspace() {
               <span>Usability responses</span>
             </div>
           </div>
+          <DeviceReadiness
+            audit={(kind, detail) =>
+              setEvents((old) => [
+                ...old,
+                {
+                  id: ++sequence.current,
+                  time: new Date().toISOString(),
+                  actor: 'Demo clinic',
+                  kind,
+                  detail,
+                  profile,
+                },
+              ])
+            }
+          />
           <VisionEngineCheck />
           <div className="care-provider-grid">
             <section className="care-card">
@@ -904,10 +996,15 @@ export default function CareWorkspace() {
                       <dd>{s.camera}</dd>
                       <dt>Microphone at completion</dt>
                       <dd>{s.microphone}</dd>
-                      <dt>Model / derived movement metrics</dt>
+                      <dt>Camera acquisition evidence</dt>
                       <dd>
-                        {s.handEvidence
-                          ? 'Local experimental hand observation (live device source)'
+                        {s.handEvidence || s.visualEvidence.length
+                          ? `Local experimental camera observations: ${[
+                              s.handEvidence ? 'hand' : '',
+                              ...s.visualEvidence.map((item) => item.mode),
+                            ]
+                              .filter(Boolean)
+                              .join(', ')}`
                           : 'Not acquired'}
                       </dd>
                       <dt>Review state</dt>
@@ -925,6 +1022,12 @@ export default function CareWorkspace() {
                     {s.handEvidence && (
                       <HandAnalytics evidence={s.handEvidence} />
                     )}
+                    {s.visualEvidence.map((item) => (
+                      <FaceBodyAnalytics
+                        key={`${s.id}-${item.mode}`}
+                        evidence={item}
+                      />
+                    ))}
                     {s.note && (
                       <blockquote>
                         {s.note}
@@ -951,6 +1054,7 @@ export default function CareWorkspace() {
                             profile: s.profile,
                             protocol: `${s.profile}-v1`,
                             handEvidence: s.handEvidence,
+                            visualEvidence: s.visualEvidence,
                           });
                           setDualReviews((old) => ({ ...old, [s.id]: review }));
                           setEvents((old) => [
