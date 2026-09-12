@@ -27,6 +27,8 @@ The check runs application linting, TypeScript validation, the deterministic saf
 
 ## Product and safety documentation
 
+- [MSK-TEST-TODAY.md](./MSK-TEST-TODAY.md) — seated skeleton and experimental 2D elbow-angle test, camera selection and limitations
+
 - [CTO-REVIEW.md](./CTO-REVIEW.md) — September 12 readiness assessment, office test walkthrough and ordered delivery backlog
 
 - [ARCHITECTURE.md](./ARCHITECTURE.md) — target production architecture and phased delivery plan

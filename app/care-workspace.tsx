@@ -133,6 +133,8 @@ export default function CareWorkspace() {
   );
   const [notice, setNotice] = useState('');
   const [camera, setCamera] = useState('Off');
+  const [cameraChoices, setCameraChoices] = useState<MediaDeviceInfo[]>([]);
+  const [cameraId, setCameraId] = useState('');
   const [microphone, setMicrophone] = useState('Off');
   const [observationPanel, setObservationPanel] = useState<
     'hand' | 'face-body'
@@ -257,6 +259,7 @@ export default function CareWorkspace() {
         kind === 'camera'
           ? {
               video: {
+                ...(cameraId ? { deviceId: { exact: cameraId } } : {}),
                 facingMode: { ideal: 'user' },
                 width: { ideal: 1280 },
                 height: { ideal: 720 },
@@ -281,6 +284,15 @@ export default function CareWorkspace() {
         setCamera(
           `On · ${s.width ?? '?'} × ${s.height ?? '?'} · ${Math.round(s.frameRate ?? 0)} fps`,
         );
+        try {
+          const devices = await navigator.mediaDevices.enumerateDevices();
+          if (ticket === generation.current)
+            setCameraChoices(
+              devices.filter((device) => device.kind === 'videoinput'),
+            );
+        } catch {
+          /* Device enumeration is optional; the active stream remains usable. */
+        }
       } else {
         micStream.current = media;
         const audio = new AudioContext();
@@ -788,6 +800,24 @@ export default function CareWorkspace() {
                     Turn both off
                   </Button>
                 </div>
+                {cameraChoices.length > 0 && (
+                  <label className="care-field">
+                    Camera for the next observation (turn devices off before
+                    changing)
+                    <select
+                      value={cameraId}
+                      disabled={camera !== 'Off'}
+                      onChange={(event) => setCameraId(event.target.value)}
+                    >
+                      <option value="">Browser default camera</option>
+                      {cameraChoices.map((device, index) => (
+                        <option key={device.deviceId} value={device.deviceId}>
+                          {device.label || `Camera ${index + 1}`}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
                 <label className="care-field">
                   Microphone: {microphone}
                   <meter
@@ -815,7 +845,7 @@ export default function CareWorkspace() {
                       aria-pressed={observationPanel === 'face-body'}
                       onClick={() => setObservationPanel('face-body')}
                     >
-                      Face / seated body
+                      Face / MSK tracking
                     </Button>
                   </div>
                 )}

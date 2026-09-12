@@ -9,6 +9,11 @@ import {
 } from 'react';
 import { Button } from '@/components/ui/button';
 import {
+  measureMskProjection,
+  MSK_ALGORITHM,
+  UPPER_BODY_EDGES,
+} from '@/lib/msk-projection.mjs';
+import {
   measureVisualQuality,
   summarizeVisualQuality,
   VISUAL_QUALITY_ALGORITHM,
@@ -26,6 +31,7 @@ type VisualSample = {
   centerOffset: number | null;
   frameScale: number | null;
   landmarkCount: number;
+  msk?: { left: number | null; right: number | null };
 };
 export type FaceBodyEvidence = {
   source: 'Live local camera';
@@ -50,6 +56,7 @@ export type FaceBodyEvidence = {
   endReason: string;
   summary: ReturnType<typeof summarizeVisualQuality>;
   samples: VisualSample[];
+  mskAlgorithm?: string;
 };
 
 function summarizeInference(samples: VisualSample[]) {
@@ -314,6 +321,7 @@ export default function FaceBodyTracking({
             endReason: 'In progress',
             summary: summarizeVisualQuality([]),
             samples: [],
+            ...(mode === 'body' ? { mskAlgorithm: MSK_ALGORITHM } : {}),
           };
           publish();
           maximum = window.setTimeout(
@@ -332,6 +340,16 @@ export default function FaceBodyTracking({
               ? data.presentedFrames
               : null,
             ...measurement,
+            ...(mode === 'body'
+              ? {
+                  msk: measureMskProjection(
+                    data.landmarks,
+                    row.width,
+                    row.height,
+                    measurement.usable,
+                  ),
+                }
+              : {}),
           });
           const detected = data.landmarks[0] ?? [];
           setPoints(
@@ -365,12 +383,12 @@ export default function FaceBodyTracking({
       className="care-hand"
       aria-label="Experimental face and body framing"
     >
-      <h3>Optional face and seated-body framing</h3>
+      <h3>Face framing and seated MSK tracking test</h3>
       <p>
-        These checks only confirm visible landmarks and camera position. No
-        expression, pain, cognition, speech, swallowing, balance, diagnosis, or
-        treatment response is inferred. Stay seated; no standing or walking is
-        requested.
+        Body mode shows a skeleton and experimental elbow angles in the camera
+        image. These are not clinical range of motion. No expression, pain,
+        cognition, speech, swallowing, balance, diagnosis, or treatment response
+        is inferred. Stay seated; no standing or walking is requested.
       </p>
       <div className="care-choices care-visual-modes">
         <Button
@@ -395,7 +413,7 @@ export default function FaceBodyTracking({
             setActive('body');
           }}
         >
-          Check seated-body framing
+          Start seated MSK tracking
         </Button>
         {active && (
           <Button
@@ -412,12 +430,29 @@ export default function FaceBodyTracking({
       {points.length > 0 && (
         <svg
           className="care-hand-map"
-          viewBox="0 0 100 100"
+          viewBox={`0 0 ${snapshots[active ?? 'body']?.width ?? 100} ${snapshots[active ?? 'body']?.height ?? 100}`}
           aria-label={`Detected ${active ?? 'visual'} landmarks in camera coordinates`}
         >
           <title>Detected landmarks in camera coordinates</title>
+          {active === 'body' &&
+            UPPER_BODY_EDGES.map(([a, b]) => (
+              <line
+                key={`${a}-${b}`}
+                x1={points[a].x * (snapshots.body?.width ?? 100)}
+                y1={points[a].y * (snapshots.body?.height ?? 100)}
+                x2={points[b].x * (snapshots.body?.width ?? 100)}
+                y2={points[b].y * (snapshots.body?.height ?? 100)}
+                stroke="currentColor"
+                strokeWidth="3"
+              />
+            ))}
           {points.map((point, index) => (
-            <circle key={index} cx={point.x * 100} cy={point.y * 100} r="1" />
+            <circle
+              key={index}
+              cx={point.x * (snapshots[active ?? 'body']?.width ?? 100)}
+              cy={point.y * (snapshots[active ?? 'body']?.height ?? 100)}
+              r="4"
+            />
           ))}
         </svg>
       )}
@@ -445,6 +480,61 @@ export function FaceBodyAnalytics({
   return (
     <div className="care-hand-analytics">
       <h3>{item.mode === 'face' ? 'Face' : 'Seated body'} framing quality</h3>
+      {item.mode === 'body' && item.mskAlgorithm && (
+        <div>
+          <h4>Experimental MSK · image-plane elbow angles</h4>
+          <p>
+            Model left:{' '}
+            {item.samples.at(-1)?.msk?.left?.toFixed(0) ?? 'Unavailable'}° ·
+            Model right:{' '}
+            {item.samples.at(-1)?.msk?.right?.toFixed(0) ?? 'Unavailable'}°. A
+            straight projected arm is 180°. Side labels follow the model, not a
+            verified patient side.
+          </p>
+          <p>
+            Camera angle, depth and occlusion change these values. No target,
+            repetition count, clinical range or treatment comparison is
+            calculated. Missing points remain gaps.
+          </p>
+          <svg
+            viewBox="0 0 300 180"
+            aria-label="Elbow image angles from zero to 180 degrees, over sampled time"
+          >
+            <title>
+              Experimental projected angles; gaps indicate unavailable
+              measurements
+            </title>
+            <line x1="0" y1="179" x2="300" y2="179" stroke="currentColor" />
+            {(['left', 'right'] as const).flatMap((side) =>
+              item.samples.slice(1).map((sample, index) => {
+                const prev = item.samples[index];
+                const a = prev.msk?.[side],
+                  b = sample.msk?.[side];
+                const start = item.samples[0].timeMs;
+                const span = Math.max(1, item.samples.at(-1)!.timeMs - start);
+                if (a == null || b == null || sample.timeMs - prev.timeMs > 500)
+                  return null;
+                return (
+                  <line
+                    key={`${side}-${index}`}
+                    x1={((prev.timeMs - start) / span) * 300}
+                    y1={180 - a}
+                    x2={((sample.timeMs - start) / span) * 300}
+                    y2={180 - b}
+                    stroke={side === 'left' ? '#087f8c' : '#9a3412'}
+                    strokeWidth="2"
+                    strokeDasharray={side === 'right' ? '4 2' : undefined}
+                  />
+                );
+              }),
+            )}
+          </svg>
+          <p>
+            Top: 180° · bottom: 0° · left to right: session time. Solid teal:
+            model left; dashed brown: model right. {item.mskAlgorithm}
+          </p>
+        </div>
+      )}
       <dl className="care-evidence">
         <dt>Source</dt>
         <dd>{item.source} · experimental acquisition</dd>
