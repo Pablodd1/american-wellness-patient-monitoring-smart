@@ -27,6 +27,8 @@ The check runs application linting, TypeScript validation, the deterministic saf
 
 ## Product and safety documentation
 
+- [CTO-REVIEW.md](./CTO-REVIEW.md) — September 12 readiness assessment, office test walkthrough and ordered delivery backlog
+
 - [ARCHITECTURE.md](./ARCHITECTURE.md) — target production architecture and phased delivery plan
 - [RAG-VISION-SAFETY.md](./RAG-VISION-SAFETY.md) — retrieval, camera, microphone, discomfort, and emergency controls
 - [CLINICAL-AI-VALIDATION.md](./CLINICAL-AI-VALIDATION.md) — human-AI validation strategy

@@ -30,7 +30,7 @@ Original baseline source text, reviewer and approval timestamp are retained in i
 
 `npm run check` runs application lint, TypeScript, import/comparison policy tests, dual-review gate tests, existing demo-engine tests and build. Use [PATIENT-USABILITY-TEST.md](PATIENT-USABILITY-TEST.md) for moderated phone and caregiver testing. Browser/mobile assistive-technology testing and real media permission/error testing remain required; compilation does not verify these behaviors.
 
-Production work requires authenticated patient/staff identities and caregiver grants, server-enforced authorization, durable transactional event storage, approved protocols/instruments, vendor integration and operational clinical coverage. Live vision/audio inference, medication workflows, reminders, telemedicine and billing remain separate scoped modules.
+Production work requires authenticated patient/staff identities and caregiver grants, server-enforced authorization, durable transactional event storage, approved protocols/instruments, vendor integration and operational clinical coverage. Local landmark inference is implemented experimentally; clinical vision interpretation, speech analysis, medication workflows, reminders, telemedicine and billing remain separate scoped modules.
 
 ## Inputs requested from the office
 

@@ -2,6 +2,8 @@
 
 ## Decision
 
+Status clarification, 2026-09-12: this document specifies a proposed production target, not the deployed implementation. The current application is a React/vinext synthetic demo with page-memory state. The AWS services, monorepo layout and API model IDs below are not provisioned or verified selections. API availability and vendor contracts must be checked before selecting production models. See CTO-REVIEW.md for implemented capabilities and delivery priorities.
+
 Use one TypeScript monorepo and one event model for the patient PWA, caregiver access, clinical portal, APIs, background workers, integrations, and billing evidence. Deploy to an independent HIPAA-eligible AWS environment covered by the office’s AWS Business Associate Addendum. The current Sites deployment remains the interactive design prototype; it is not the production PHI environment.
 
 ```mermaid
@@ -45,16 +47,16 @@ docs/
 
 ## Model policy
 
-| Layer | Initial model or method | Purpose | Boundary |
-|---|---|---|---|
-| Body and gait | MediaPipe Pose Landmarker | Framing and body landmarks on device | Does not produce a diagnosis or clinical conclusion |
-| Hands | MediaPipe Hand Landmarker | Hand landmarks and task timing | Requires task-specific validation and manual correction |
-| Face and mouth | MediaPipe Face Landmarker | Face landmarks and movement candidates | Specialist-approved tasks only; no unsupervised swallow challenges |
-| Counts and metrics | Deterministic, versioned TypeScript/WASM rules | Repetitions, duration, angles, cadence and quality | Clinically validated per device, task and population |
-| Routine language | `gpt-5.6-terra` through the Responses API | Plain-language instructions and draft summaries | PHI only under an applicable OpenAI BAA and eligible retention configuration |
-| Complex review | `gpt-6-astra` through the Responses API | Complex provider-facing synthesis | Human review required; no autonomous diagnosis, plan change or claim approval |
-| Independent clinical check | `gpt-5.6-sol` in an isolated review context | Blinded second reading, red-flag and unsupported-claim checks | Must complete its own findings before receiving Agent A’s output |
-| Billing | Deterministic rules and tests | Evidence completeness, period calculations and claim edit checks | AI may explain a failure but cannot make the billing determination |
+| Layer                      | Initial model or method                        | Purpose                                                          | Boundary                                                                      |
+| -------------------------- | ---------------------------------------------- | ---------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Body and gait              | MediaPipe Pose Landmarker                      | Framing and body landmarks on device                             | Does not produce a diagnosis or clinical conclusion                           |
+| Hands                      | MediaPipe Hand Landmarker                      | Hand landmarks and task timing                                   | Requires task-specific validation and manual correction                       |
+| Face and mouth             | MediaPipe Face Landmarker                      | Face landmarks and movement candidates                           | Specialist-approved tasks only; no unsupervised swallow challenges            |
+| Counts and metrics         | Deterministic, versioned TypeScript/WASM rules | Repetitions, duration, angles, cadence and quality               | Clinically validated per device, task and population                          |
+| Routine language           | `gpt-5.6-terra` through the Responses API      | Plain-language instructions and draft summaries                  | PHI only under an applicable OpenAI BAA and eligible retention configuration  |
+| Complex review             | `gpt-6-astra` through the Responses API        | Complex provider-facing synthesis                                | Human review required; no autonomous diagnosis, plan change or claim approval |
+| Independent clinical check | `gpt-5.6-sol` in an isolated review context    | Blinded second reading, red-flag and unsupported-claim checks    | Must complete its own findings before receiving Agent A’s output              |
+| Billing                    | Deterministic rules and tests                  | Evidence completeness, period calculations and claim edit checks | AI may explain a failure but cannot make the billing determination            |
 
 Model names are configuration, not constants in clinical records. Store `model_provider`, `model_id`, `model_version`, `prompt_version`, `input_hash`, `output_hash`, reviewer, and disposition for every AI-assisted artifact.
 

@@ -16,7 +16,7 @@
 | VIS-006 face/body framing only                 | Pinned face/pose models plus mode, protocol, algorithm, sampling and exclusion reasons                    | Optional face and seated-body checks; explicit prohibited-inference copy | visual-quality tests; real-phone and representative-patient validation pending                                                      |
 | VIS-007 device-adaptive readiness              | Required browser capabilities, three pinned-engine timings, blank detections and versioned recommendation | Patient and clinic camera-free benchmark; session/case JSON export       | vision-readiness and demo-engine tests cover capability, timing, fallback and missing-readiness hold; real-camera benchmark pending |
 
-The new hand slice is experimental. Historical disconnected-model references below describe the earlier prototype; clinical AI interpretation, body tracking and speech analysis are still not connected.
+The local hand and face/body framing slices are experimental. Historical disconnected-model references below describe the earlier prototype; clinical AI interpretation, gait measurement and speech analysis are still not connected.
 
 This matrix is a product specification and test plan. It is not a claim that the current prototype is HIPAA compliant, clinically validated, or billable. Requirements must be confirmed against current CMS, payer, state, and contractual rules before production use.
 
