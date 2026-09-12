@@ -1149,7 +1149,7 @@ export default function CareWorkspace() {
                           />
                         </label>
                         <output>{scheduleError}</output>
-                        <label className="care-field">Next check-in time (optional, this device’s timezone)<input type="datetime-local" value={nextSession} onChange={(e) => setNextSession(e.target.value)} /></label>
+                        <label className="care-field">Next check-in time (optional, this device’s timezone)<input type="datetime-local" value={nextSession} onInput={(e) => setNextSession(e.currentTarget.value)} /></label>
                         <Button
                           disabled={!note.trim() || (!!nextSession && (!Number.isFinite(Date.parse(nextSession))))}
                           onClick={() => {
