@@ -7,6 +7,7 @@ import {
   useState,
   type RefObject,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { Button } from '@/components/ui/button';
 import {
   measureMskProjection,
@@ -91,7 +92,9 @@ export default function FaceBodyTracking({
   cameraOn,
   evidence,
   shutdown,
+  overlay,
 }: {
+  overlay?: RefObject<HTMLDivElement | null>;
   video: RefObject<HTMLVideoElement | null>;
   cameraOn: boolean;
   evidence: RefObject<FaceBodyEvidence[]>;
@@ -109,7 +112,8 @@ export default function FaceBodyTracking({
         evidence.current.map((item) => [item.mode, item]),
       ) as Partial<Record<Mode, FaceBodyEvidence>>,
   );
-  const [points, setPoints] = useState<{ x: number; y: number }[]>([]);
+  const [points, setPoints] = useState<{ x: number; y: number; visibility?: number }[]>([]);
+  const visible = (point: {x:number;y:number;visibility?:number} | undefined) => !!point && Number.isFinite(point.x) && Number.isFinite(point.y) && point.x >= 0 && point.x <= 1 && point.y >= 0 && point.y <= 1 && (point.visibility === undefined || point.visibility >= 0.5);
   const stop = useRef<(reason: string) => void>(() => {});
   useImperativeHandle(
     shutdown,
@@ -133,7 +137,7 @@ export default function FaceBodyTracking({
     const publish = () => {
       if (!row) return;
       const snapshot = copy(row, samples);
-      const index = evidence.current.findIndex((item) => item.mode === mode);
+      const index = evidence.current.findIndex((item) => item.startedAt === row!.startedAt && item.mode === mode);
       evidence.current =
         index < 0
           ? [...evidence.current, snapshot]
@@ -285,7 +289,7 @@ export default function FaceBodyTracking({
         clearTimeout(timeout);
         const data = event.data;
         if (data.type === 'error') {
-          halt('Model could not run. No observation was inferred.');
+          halt('Tracking could not start. Turn the camera off, reopen it, then retry. No result was inferred.');
           return;
         }
         if (data.type === 'ready') {
@@ -353,7 +357,7 @@ export default function FaceBodyTracking({
           });
           const detected = data.landmarks[0] ?? [];
           setPoints(
-            measurement.usable
+            data.landmarks.length === 1
               ? mode === 'face'
                 ? detected.filter(
                     (_: unknown, index: number) => index % 8 === 0,
@@ -383,18 +387,13 @@ export default function FaceBodyTracking({
       className="care-hand"
       aria-label="Experimental face and body framing"
     >
-      <h3>Face framing and seated MSK tracking test</h3>
-      <p>
-        Body mode shows a skeleton and experimental elbow angles in the camera
-        image. These are not clinical range of motion. No expression, pain,
-        cognition, speech, swallowing, balance, diagnosis, or treatment response
-        is inferred. Stay seated; no standing or walking is requested.
-      </p>
+      <h3>Live tracking</h3>
+      <p>Start below after opening the camera. Angles are experimental image measurements, not clinical range of motion.</p>
       <div className="care-choices care-visual-modes">
         <Button
           variant="outline"
           disabled={
-            !cameraOn || active !== null || snapshots.face !== undefined
+            !cameraOn || active !== null
           }
           onClick={() => {
             setStatus('Loading local face model…');
@@ -406,7 +405,7 @@ export default function FaceBodyTracking({
         <Button
           variant="outline"
           disabled={
-            !cameraOn || active !== null || snapshots.body !== undefined
+            !cameraOn || active !== null
           }
           onClick={() => {
             setStatus('Loading local body model…');
@@ -427,15 +426,15 @@ export default function FaceBodyTracking({
       <p>
         <output>{status}</output>
       </p>
-      {points.length > 0 && (
+      {points.length > 0 && overlay?.current && createPortal(
         <svg
-          className="care-hand-map"
+          className="care-live-overlay"
           viewBox={`0 0 ${snapshots[active ?? 'body']?.width ?? 100} ${snapshots[active ?? 'body']?.height ?? 100}`}
           aria-label={`Detected ${active ?? 'visual'} landmarks in camera coordinates`}
         >
           <title>Detected landmarks in camera coordinates</title>
           {active === 'body' &&
-            UPPER_BODY_EDGES.map(([a, b]) => (
+            UPPER_BODY_EDGES.filter(([a,b]) => visible(points[a]) && visible(points[b])).map(([a, b]) => (
               <line
                 key={`${a}-${b}`}
                 x1={points[a].x * (snapshots.body?.width ?? 100)}
@@ -446,7 +445,7 @@ export default function FaceBodyTracking({
                 strokeWidth="3"
               />
             ))}
-          {points.map((point, index) => (
+          {points.map((point, index) => visible(point) && (
             <circle
               key={index}
               cx={point.x * (snapshots[active ?? 'body']?.width ?? 100)}
@@ -454,13 +453,12 @@ export default function FaceBodyTracking({
               r="4"
             />
           ))}
-        </svg>
+        </svg>, overlay.current
       )}
+      {active === 'body' && snapshots.body && <p className="care-live-metrics">Usable frames: {snapshots.body.summary.usable} / {snapshots.body.summary.attempted}<br />Image angle · left: {snapshots.body.samples.at(-1)?.msk?.left?.toFixed(0) ?? '—'} · right: {snapshots.body.samples.at(-1)?.msk?.right?.toFixed(0) ?? '—'}</p>}
       {(['face', 'body'] as const).map(
         (mode) =>
-          snapshots[mode] && (
-            <FaceBodyAnalytics key={mode} evidence={snapshots[mode]} />
-          ),
+          snapshots[mode] && (<details key={mode} ><summary>{mode === 'body' ? 'Body' : 'Face'} results · {snapshots[mode].summary.usable} usable frames</summary><FaceBodyAnalytics evidence={snapshots[mode]} /></details>),
       )}
       <p className="care-hint">
         Experimental acquisition aid only. Poor framing becomes missing

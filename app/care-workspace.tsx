@@ -138,11 +138,15 @@ export default function CareWorkspace() {
   const [microphone, setMicrophone] = useState('Off');
   const [observationPanel, setObservationPanel] = useState<
     'hand' | 'face-body'
-  >('hand');
+  >('face-body');
   const [level, setLevel] = useState(0);
   const [note, setNote] = useState('');
+  const [scheduleError, setScheduleError] = useState('');
+  const [nextSession, setNextSession] = useState('');
+  const [scheduledSession, setScheduledSession] = useState('');
   const [selected, setSelected] = useState<number | null>(null);
   const video = useRef<HTMLVideoElement>(null);
+  const overlay = useRef<HTMLDivElement>(null);
   const handEvidence = useRef<HandEvidence | null>(null);
   const visualEvidence = useRef<FaceBodyEvidence[]>([]);
   const visionReadiness = useRef<VisionReadinessRecord | null>(null);
@@ -484,6 +488,7 @@ export default function CareWorkspace() {
                   baseline,
                   assignedPlan: assigned ? `${profile}-v1` : null,
                   sessions,
+                  nextCheckIn: scheduledSession || null,
                   dualReviews,
                   events,
                   limitations: [
@@ -501,10 +506,10 @@ export default function CareWorkspace() {
         </div>
       </div>
       {view === 'website' ? null : view === 'patient' ? (
-        <main className="care-patient">
+        <main className={`care-patient ${step === 3 ? "care-practice-page" : ""}`}>
           <div className="care-greeting">
             <p>YOUR DAILY CHECK-IN</p>
-            <h1>Hello, Jordan.</h1>
+            <h1>{step === 3 ? "Your camera practice" : "Hello, Jordan."}</h1>
             <span>One step at a time. Take as long as you need.</span>
           </div>
           <details className="care-settings">
@@ -573,7 +578,7 @@ export default function CareWorkspace() {
                   'Let’s get comfortable',
                   'How are you feeling?',
                   'Get ready',
-                  'Your device check',
+                  'Camera practice',
                   held ? 'You can rest now' : 'All done for today',
                 ][step]
               }
@@ -736,32 +741,14 @@ export default function CareWorkspace() {
             )}
             {step === 3 && (
               <>
-                <VisionEngineCheck
-                  patient
-                  onComplete={(record) => {
-                    visionReadiness.current = record;
-                    log(
-                      'Device vision readiness checked',
-                      `${record.recommendation.id}; camera stayed off.`,
-                    );
-                  }}
-                />
-                <section
-                  className="care-patient-devices"
-                  aria-label="Blood pressure and weight device status"
-                >
-                  <strong>Blood pressure and weight device status</strong>
-                  <p>
-                    No cuff or scale is assigned in this synthetic demo. A
-                    production device would transmit automatically after office
-                    enrollment. Do not type or copy a reading here.
-                  </p>
-                  <div>
-                    <span>Blood-pressure cuff · not connected</span>
-                    <span>Weight scale · not connected</span>
-                  </div>
-                </section>
+                <div className="care-practice-grid">
+                <div className="care-camera-stage">
+                <div className="care-choices">
+                  <Button className="care-primary" disabled={camera !== 'Off'} onClick={() => void enable('camera')}><Camera /> Open camera</Button>
+                  <Button variant="outline" onClick={stopMedia}>Turn camera off</Button>
+                </div>
                 <div className="care-preview">
+                  <div ref={overlay} className="care-camera-overlay" />
                   <video
                     ref={video}
                     muted
@@ -770,63 +757,12 @@ export default function CareWorkspace() {
                   />
                   <span>{camera === 'Off' ? 'Camera is off' : camera}</span>
                 </div>
-                <p className="care-hint">
-                  Optional local devices. No raw video or audio is recorded or
-                  uploaded. Camera and mic turn off when you leave or finish.
-                </p>
-                <p className="care-alert">
-                  Place the tablet on a stable stand in landscape at eye level.
-                  For measurement, turn off Center Stage or auto-framing,
-                  Portrait/background blur, filters and digital zoom. A
-                  caregiver should position the device before you begin; do not
-                  hold it. Stay seated for every camera check in this demo.
-                </p>
-                <div className="care-choices">
-                  <Button
-                    variant="outline"
-                    disabled={camera !== 'Off'}
-                    onClick={() => void enable('camera')}
-                  >
-                    <Camera /> Enable camera
-                  </Button>
-                  <Button
-                    variant="outline"
-                    disabled={microphone !== 'Off'}
-                    onClick={() => void enable('microphone')}
-                  >
-                    <Mic /> Enable microphone
-                  </Button>
-                  <Button variant="outline" onClick={stopMedia}>
-                    Turn both off
-                  </Button>
+                <p className="care-hint">Camera stays on this device. No video is recorded or uploaded.</p>
                 </div>
-                {cameraChoices.length > 0 && (
-                  <label className="care-field">
-                    Camera for the next observation (turn devices off before
-                    changing)
-                    <select
-                      value={cameraId}
-                      disabled={camera !== 'Off'}
-                      onChange={(event) => setCameraId(event.target.value)}
-                    >
-                      <option value="">Browser default camera</option>
-                      {cameraChoices.map((device, index) => (
-                        <option key={device.deviceId} value={device.deviceId}>
-                          {device.label || `Camera ${index + 1}`}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                )}
-                <label className="care-field">
-                  Microphone: {microphone}
-                  <meter
-                    min="0"
-                    max="100"
-                    value={level}
-                    aria-label="Relative local sound level"
-                  />
-                </label>
+                <div className="care-practice-guide">
+                  <h3>Follow these steps</h3>
+                  <ol><li>Stay seated with your caregiver nearby.</li><li>Place the phone or computer on a stable stand. Include your shoulders, hands and hips in the picture.</li><li>Open the camera, then start seated MSK tracking below. Rest comfortably while we check the picture.</li></ol>
+                  <p>This is a 30-second camera practice, not a prescribed exercise. No movement target or repetition count has been assigned.</p>
                 {profile === 'ataxia' && (
                   <div className="care-choices care-observation-tabs">
                     <Button
@@ -863,11 +799,45 @@ export default function CareWorkspace() {
                     cameraOn={camera.startsWith('On')}
                     evidence={visualEvidence}
                     shutdown={stopFaceBodyTracking}
+                    overlay={overlay}
                   />
                 )}
-                <p>No clinical movement or speech score is calculated.</p>
+                </div></div>
+                <details className="care-settings"><summary>Camera settings and optional device checks</summary>
+                  <p>For consistent framing, turn off auto-framing, background blur, filters and digital zoom. Ask your caregiver to position the camera.</p>
+                  {cameraChoices.length > 0 && <label className="care-field">Camera (turn camera off to change)<select value={cameraId} disabled={camera !== 'Off'} onChange={(e) => setCameraId(e.target.value)}><option value="">Browser default</option>{cameraChoices.map((device, index) => <option key={device.deviceId} value={device.deviceId}>{device.label || `Camera ${index + 1}`}</option>)}</select></label>}
+                  <Button variant="outline" disabled={microphone !== 'Off'} onClick={() => void enable('microphone')}><Mic /> Optional microphone</Button>
+                  <label className="care-field">Microphone: {microphone}<meter min="0" max="100" value={level} aria-label="Relative local sound level" /></label>
+                  <Button variant="outline" onClick={stopMedia}>Turn all devices off</Button>
+                                  <VisionEngineCheck
+                  patient
+                  onComplete={(record) => {
+                    visionReadiness.current = record;
+                    log(
+                      'Device vision readiness checked',
+                      `${record.recommendation.id}; camera stayed off.`,
+                    );
+                  }}
+                />
+                <section
+                  className="care-patient-devices"
+                  aria-label="Blood pressure and weight device status"
+                >
+                  <strong>Blood pressure and weight device status</strong>
+                  <p>
+                    No cuff or scale is assigned in this synthetic demo. A
+                    production device would transmit automatically after office
+                    enrollment. Do not type or copy a reading here.
+                  </p>
+                  <div>
+                    <span>Blood-pressure cuff · not connected</span>
+                    <span>Weight scale · not connected</span>
+                  </div>
+                </section>
+
+                </details>
                 <Button className="care-primary" onClick={() => finish()}>
-                  Finish check-in <ShieldCheck />
+                  Finish and view results <ShieldCheck />
                 </Button>
               </>
             )}
@@ -930,6 +900,7 @@ export default function CareWorkspace() {
                 >
                   See it in the provider demo
                 </Button>
+                <section className="care-result-summary"><h3>Results ready for clinic review</h3><p>Saved in this open demo’s clinic queue, including source, timestamps, tracking quality and every face/body attempt. Refresh clears this demo; delivery to another clinician device is not connected.</p><p>{sessions.find((s) => s.id === selected)?.visualEvidence.reduce((total, item) => total + item.summary.usable, 0) ?? 0} usable face/body frames. Missing measurements are not a health score.</p><p><strong>Next session:</strong> {scheduledSession ? new Date(scheduledSession).toLocaleString() : "Awaiting care-team schedule."} Follow your clinician’s written plan. Do not repeat an exercise because of an AI score. This demo has no prescribed exercise schedule.</p></section>
                 {!held && (
                   <Button
                     variant="outline"
@@ -940,7 +911,7 @@ export default function CareWorkspace() {
                       setNotice('');
                     }}
                   >
-                    Start another demo check-in
+                    Restart the synthetic camera test
                   </Button>
                 )}
               </>
@@ -1091,7 +1062,7 @@ export default function CareWorkspace() {
                     )}
                     {s.visualEvidence.map((item) => (
                       <FaceBodyAnalytics
-                        key={`${s.id}-${item.mode}`}
+                        key={`${s.id}-${item.mode}-${item.startedAt}`}
                         evidence={item}
                       />
                     ))}
@@ -1177,9 +1148,16 @@ export default function CareWorkspace() {
                             placeholder="Document the review and next action."
                           />
                         </label>
+                        <output>{scheduleError}</output>
+                        <label className="care-field">Next check-in time (optional, this device’s timezone)<input type="datetime-local" value={nextSession} onChange={(e) => setNextSession(e.target.value)} /></label>
                         <Button
-                          disabled={!note.trim()}
+                          disabled={!note.trim() || (!!nextSession && (!Number.isFinite(Date.parse(nextSession))))}
                           onClick={() => {
+                            if (nextSession && Date.parse(nextSession) <= Date.now()) {
+                              setScheduleError('Choose a future check-in time before saving the review.');
+                              return;
+                            }
+                            setScheduleError('');
                             setSessions((old) =>
                               old.map((row) =>
                                 row.id === s.id
@@ -1202,6 +1180,12 @@ export default function CareWorkspace() {
                                 detail: `Check-in ${s.id}: ${note.trim()}`,
                               },
                             ]);
+                            if (nextSession && Date.parse(nextSession) > Date.now()) {
+                              const scheduledAt = new Date(nextSession).toISOString();
+                              setScheduledSession(scheduledAt);
+                              setEvents((old) => [...old, {id: ++sequence.current, time: new Date().toISOString(), actor: 'Demo clinician', profile: s.profile, kind: 'Next check-in scheduled', detail: scheduledAt}]);
+                              setNextSession('');
+                            }
                             setNote('');
                           }}
                         >
@@ -1267,3 +1251,4 @@ export default function CareWorkspace() {
     </div>
   );
 }
+

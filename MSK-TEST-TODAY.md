@@ -16,3 +16,11 @@ What to record: camera model/label, browser/OS, actual resolution, readiness res
 Implemented: aspect-corrected 2D elbow geometry, required finite confidence of at least 0.7 for each angle's joints, crop/short-segment rejection, time-axis graph with missing/gap handling, versioned sample export, camera selector after initial permission and existing bounded worker lifecycle.
 
 Pending: physical-phone/camera validation, automatic repetition counting, anatomical ROM, prescribed exercise library, baseline clinical comparison, validated gait/shoulder/knee endpoints, real patient records, durable cross-device delivery and live medical integrations. The current check-in still exists only in the open page.
+
+## September 12 patient camera flow update
+- Questionnaire and readiness lead to a separate wide camera screen; mobile stacks camera before guidance.
+- Open camera, start seated MSK tracking, finish and view results. Setup/benchmark and optional microphone are in a disclosure.
+- Face/body retries preserve separate attempts by start timestamp. Visible landmarks can provide framing feedback while failed-quality frames still produce no measurements.
+- Preview and SVG use identical contained geometry; no mirrored transform. Experimental projected angles remain unvalidated.
+- Finish snapshots attempts into the same-page clinic queue. Reviewer may record a future check-in time; it appears in the patient completion view and export. This is a demo schedule, not a prescription or reminder transmission.
+- Real camera acquisition still requires seated participant acceptance testing. No new clinical exercise program, real cross-device persistence or automated reminders are claimed.
