@@ -15,6 +15,8 @@ import {
 import { Button } from '@/components/ui/button';
 import './care-workspace.css';
 import AboutCare from './about-care';
+import VoiceControls from './voice-controls';
+import TrainingExamples from './training-examples';
 import VisionEngineCheck, {
   type VisionReadinessRecord,
 } from './vision-engine-check';
@@ -432,6 +434,7 @@ export default function CareWorkspace() {
           Clinic demo
         </Button>
       </nav>
+      {view === 'patient' && <VoiceControls scope={`${view}-${step === 4 ? 'complete' : 'active'}`} />}
       {view === 'website' && <AboutCare navigate={switchView} />}
       <div hidden={view !== 'provider'}>
         <div className="care-provider">
@@ -803,6 +806,7 @@ export default function CareWorkspace() {
                   />
                 )}
                 </div></div>
+                <TrainingExamples />
                 <details className="care-settings"><summary>Camera settings and optional device checks</summary>
                   <p>For consistent framing, turn off auto-framing, background blur, filters and digital zoom. Ask your caregiver to position the camera.</p>
                   {cameraChoices.length > 0 && <label className="care-field">Camera (turn camera off to change)<select value={cameraId} disabled={camera !== 'Off'} onChange={(e) => setCameraId(e.target.value)}><option value="">Browser default</option>{cameraChoices.map((device, index) => <option key={device.deviceId} value={device.deviceId}>{device.label || `Camera ${index + 1}`}</option>)}</select></label>}
@@ -963,6 +967,7 @@ export default function CareWorkspace() {
               <span>Usability responses</span>
             </div>
           </div>
+          <TrainingExamples clinic />
           <DeviceReadiness
             audit={(kind, detail) =>
               setEvents((old) => [

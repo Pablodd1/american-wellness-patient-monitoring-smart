@@ -359,9 +359,7 @@ export default function FaceBodyTracking({
           setPoints(
             data.landmarks.length === 1
               ? mode === 'face'
-                ? detected.filter(
-                    (_: unknown, index: number) => index % 8 === 0,
-                  )
+                ? detected
                 : detected
               : [],
           );
@@ -423,9 +421,8 @@ export default function FaceBodyTracking({
           </Button>
         )}
       </div>
-      <p>
-        <output>{status}</output>
-      </p>
+      <p><output>{status}</output></p>
+      {active && <p>{active === 'face' ? 'Look comfortably toward the camera. Keep one face in view. No expression or mouth movement is required.' : 'Stay seated. Your caregiver can adjust the stand until shoulders, elbows, wrists and hips are visible. Do not move to chase the dots.'}</p>}
       {points.length > 0 && overlay?.current && createPortal(
         <svg
           className="care-live-overlay"

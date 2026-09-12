@@ -660,3 +660,9 @@
 .care-practice-page .care-camera-stage > .care-choices { margin-top: 0; }
 .care-practice-page .care-preview { margin-top: 12px; }
 .care-live-metrics { padding: 12px; background: #eff8f5; border-radius: 12px; font-weight: 600; }
+.care-voice { max-width: 1200px; margin: 20px auto; padding: 16px 20px; border: 2px solid #087f8c; border-radius: 16px; background: #f0fdfa; }
+.care-voice > div { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+.care-voice output { display: block; margin: 12px 0; }
+.care-voice summary, .care-training summary { cursor: pointer; padding: 12px 0; font-weight: 600; }
+.care-training { padding: 16px; border: 1px solid #83a9ba; border-radius: 14px; margin: 20px 0; background: #f8fafc; }
+.care-training svg { display: block; max-width: 500px; width: 100%; background: white; }

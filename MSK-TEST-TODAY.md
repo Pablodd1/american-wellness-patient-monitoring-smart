@@ -24,3 +24,10 @@ Pending: physical-phone/camera validation, automatic repetition counting, anatom
 - Preview and SVG use identical contained geometry; no mirrored transform. Experimental projected angles remain unvalidated.
 - Finish snapshots attempts into the same-page clinic queue. Reviewer may record a future check-in time; it appears in the patient completion view and export. This is a demo schedule, not a prescription or reminder transmission.
 - Real camera acquisition still requires seated participant acceptance testing. No new clinical exercise program, real cross-device persistence or automated reminders are claimed.
+
+## Hands-free and pathway examples — September 12
+- Opt-in English on-device Web Speech commands with a fixed allowlist; no cloud recognition fallback or transcript storage. A person must enable permission and, if supported, install the browser language pack. Browser support varies.
+- Prefix ordinary commands with Wellness. Exact stop/help/mute phrases bypass the prefix. Only visible enabled controls may execute; symptom answers and readiness remain explicit actions. No prescribing, review approval or messages by voice.
+- Voice ends on completion, hiding or leaving patient view. Recognition is not an emergency service or reliable substitute for a caregiver stop control.
+- Synthetic coordination, gait/mobility and caregiver follow-up examples are separately labelled, never inserted into the live camera record. Gait and prescribed exercise execution remain unavailable pending therapist protocols and validation.
+- Sources: https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition/processLocally and https://www.ninds.nih.gov/health-information/disorders/spinocerebellar-ataxias (checked September 12, 2026).
