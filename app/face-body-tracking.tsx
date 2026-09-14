@@ -8,6 +8,7 @@ import {
   type RefObject,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { overlayPointVisible } from '@/lib/overlay-visibility.mjs';
 import { Button } from '@/components/ui/button';
 import {
   measureMskProjection,
@@ -113,7 +114,7 @@ export default function FaceBodyTracking({
       ) as Partial<Record<Mode, FaceBodyEvidence>>,
   );
   const [points, setPoints] = useState<{ x: number; y: number; visibility?: number }[]>([]);
-  const visible = (point: {x:number;y:number;visibility?:number} | undefined) => !!point && Number.isFinite(point.x) && Number.isFinite(point.y) && point.x >= 0 && point.x <= 1 && point.y >= 0 && point.y <= 1 && (point.visibility === undefined || point.visibility >= 0.5);
+  const visible = (point: {x:number;y:number;visibility?:number} | undefined) => overlayPointVisible(active, point);
   const stop = useRef<(reason: string) => void>(() => {});
   useImperativeHandle(
     shutdown,
