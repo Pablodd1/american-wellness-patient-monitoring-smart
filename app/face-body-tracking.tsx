@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { overlayPointVisible } from '@/lib/overlay-visibility.mjs';
+import { acquisitionFeedback, STALE_RESULT_MS, ACQUISITION_FEEDBACK_VERSION } from '@/lib/acquisition-feedback.mjs';
 import { Button } from '@/components/ui/button';
 import {
   measureMskProjection,
@@ -59,6 +60,9 @@ export type FaceBodyEvidence = {
   summary: ReturnType<typeof summarizeVisualQuality>;
   samples: VisualSample[];
   mskAlgorithm?: string;
+  feedbackVersion?: string;
+  staleResultLimitMs?: number;
+  staleDisplayEvents?: number;
 };
 
 function summarizeInference(samples: VisualSample[]) {
@@ -102,6 +106,8 @@ export default function FaceBodyTracking({
   shutdown: RefObject<(reason: string) => void>;
 }) {
   const [active, setActive] = useState<Mode | null>(null);
+  const [stale, setStale] = useState(false);
+  const [latestSample, setLatestSample] = useState<VisualSample | null>(null);
   const [status, setStatus] = useState(
     'Optional framing checks. Enable your camera, then choose one view.',
   );
@@ -130,6 +136,7 @@ export default function FaceBodyTracking({
     let timer = 0;
     let timeout = 0;
     let maximum = 0;
+    let freshness = 0;
     let videoFrameCallback: number | null = null;
     let lastVideoTime = -1;
     let lastPresentedFrames: number | null = null;
@@ -153,6 +160,7 @@ export default function FaceBodyTracking({
       clearTimeout(timer);
       clearTimeout(timeout);
       clearTimeout(maximum);
+      clearTimeout(freshness);
       const element = video.current;
       if (
         videoFrameCallback !== null &&
@@ -169,6 +177,8 @@ export default function FaceBodyTracking({
         publish();
       }
       setPoints([]);
+      setStale(false);
+      setLatestSample(null);
       setActive(null);
       setStatus(reason);
     };
@@ -303,6 +313,9 @@ export default function FaceBodyTracking({
           row = {
             source: 'Live local camera',
             clinicalUse: false,
+            feedbackVersion: ACQUISITION_FEEDBACK_VERSION,
+            staleResultLimitMs: STALE_RESULT_MS,
+            staleDisplayEvents: 0,
             mode,
             protocol:
               mode === 'face' ? 'face-framing-v1' : 'seated-body-framing-v1',
@@ -357,8 +370,18 @@ export default function FaceBodyTracking({
               : {}),
           });
           const detected = data.landmarks[0] ?? [];
+          setLatestSample(samples.at(-1)!);
+          setStale(false);
+          clearTimeout(freshness);
+          freshness = window.setTimeout(() => {
+            if (cancelled) return;
+            setStale(true);
+            setPoints([]);
+            if (row) row.staleDisplayEvents = (row.staleDisplayEvents ?? 0) + 1;
+            publish();
+          }, STALE_RESULT_MS);
           setPoints(
-            data.landmarks.length === 1
+            measurement.usable && data.landmarks.length === 1
               ? mode === 'face'
                 ? detected
                 : detected
@@ -381,6 +404,9 @@ export default function FaceBodyTracking({
     };
   }, [active, cameraOn, evidence, shutdown, video]);
 
+  const liveSummary = active ? snapshots[active]?.summary : null;
+  const feedback = acquisitionFeedback({active: !!active, stale, sample: latestSample, fps: liveSummary?.effectiveSampleFps});
+
   return (
     <section
       className="care-hand"
@@ -395,6 +421,7 @@ export default function FaceBodyTracking({
             !cameraOn || active !== null
           }
           onClick={() => {
+            setLatestSample(null); setStale(false);
             setStatus('Loading local face model…');
             setActive('face');
           }}
@@ -407,6 +434,7 @@ export default function FaceBodyTracking({
             !cameraOn || active !== null
           }
           onClick={() => {
+            setLatestSample(null); setStale(false);
             setStatus('Loading local body model…');
             setActive('body');
           }}
@@ -422,7 +450,9 @@ export default function FaceBodyTracking({
           </Button>
         )}
       </div>
+      <output className={`care-acquisition-state care-acquisition-${feedback.state}`} aria-live="polite" aria-atomic="true"><strong>{feedback.title}</strong><span>{feedback.instruction}</span></output>
       <p><output>{status}</output></p>
+      {active && <p>Analysis: {liveSummary?.effectiveSampleFps?.toFixed(1) ?? 'Measuring'} samples/s · {liveSummary?.usable ?? 0} accepted / {liveSummary?.attempted ?? 0} sampled frames. This is not a health score.</p>}
       {active && <p>{active === 'face' ? 'Look comfortably toward the camera. Keep one face in view. No expression or mouth movement is required.' : 'Stay seated. Your caregiver can adjust the stand until shoulders, elbows, wrists and hips are visible. Do not move to chase the dots.'}</p>}
       {points.length > 0 && overlay?.current && createPortal(
         <svg
@@ -453,7 +483,7 @@ export default function FaceBodyTracking({
           ))}
         </svg>, overlay.current
       )}
-      {active === 'body' && snapshots.body && <p className="care-live-metrics">Usable frames: {snapshots.body.summary.usable} / {snapshots.body.summary.attempted}<br />Image angle · left: {snapshots.body.samples.at(-1)?.msk?.left?.toFixed(0) ?? '—'} · right: {snapshots.body.samples.at(-1)?.msk?.right?.toFixed(0) ?? '—'}</p>}
+      {active === 'body' && <p className="care-live-metrics">Current projected angle · model left: {!stale && latestSample?.usable ? latestSample.msk?.left?.toFixed(0) ?? '—' : '—'} · model right: {!stale && latestSample?.usable ? latestSample.msk?.right?.toFixed(0) ?? '—' : '—'}. Degrees in the image plane; not clinical range of motion.</p>}
       {(['face', 'body'] as const).map(
         (mode) =>
           snapshots[mode] && (<details key={mode} ><summary>{mode === 'body' ? 'Body' : 'Face'} results · {snapshots[mode].summary.usable} usable frames</summary><FaceBodyAnalytics evidence={snapshots[mode]} /></details>),
@@ -462,6 +492,7 @@ export default function FaceBodyTracking({
         Experimental acquisition aid only. Poor framing becomes missing
         evidence, never a low health score.
       </p>
+      <p className="care-hint">Starting another camera check retries setup only. Repeat exercises only when your clinician’s plan asks you to. No automatic camera-motion detection or exercise counting is provided.</p>
     </section>
   );
 }
@@ -476,6 +507,8 @@ export function FaceBodyAnalytics({
   return (
     <div className="care-hand-analytics">
       <h3>{item.mode === 'face' ? 'Face' : 'Seated body'} framing quality</h3>
+      <p><strong>{summary.usable === 0 ? 'No usable acquisition evidence' : 'Acquisition evidence only — clinical interpretation pending'}</strong></p>
+      <p>Source: local model-estimated landmarks. No hidden joints are filled in by this application; visible estimates are not independently verified anatomical positions.</p>
       {item.mode === 'body' && item.mskAlgorithm && (
         <div>
           <h4>Experimental MSK · image-plane elbow angles</h4>
@@ -534,6 +567,9 @@ export function FaceBodyAnalytics({
       <dl className="care-evidence">
         <dt>Source</dt>
         <dd>{item.source} · experimental acquisition</dd>
+        <dt>Excluded sampled frames</dt><dd>{summary.attempted - summary.usable} of {summary.attempted}; reasons below. Exclusion does not mean impairment.</dd>
+        <dt>Stale-display interruptions</dt><dd>{item.staleDisplayEvents ?? 'Not recorded'} · current overlay hidden after {item.staleResultLimitMs ?? 'unrecorded'} ms without a new result. Engineering safeguard, not clinical threshold.</dd>
+        <dt>Comparison eligibility</dt><dd>Not established. Match task, camera setup, assistance, calibration and algorithm before a clinician interprets change.</dd>
         <dt>Usable sampled frames</dt>
         <dd>
           {summary.usable} / {summary.attempted} (
@@ -595,3 +631,4 @@ export function FaceBodyAnalytics({
     </div>
   );
 }
+
