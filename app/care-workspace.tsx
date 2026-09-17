@@ -118,6 +118,7 @@ export default function CareWorkspace() {
     'patient',
   );
   const [baseline, setBaseline] = useState<Baseline | null>(null);
+  const [clinicSection, setClinicSection] = useState<'review' | 'plan' | 'tools'>('review');
   const [assigned, setAssigned] = useState(false);
   const [actor, setActor] = useState('Patient');
   const [profile, setProfile] = useState<Profile>('ataxia');
@@ -424,20 +425,29 @@ export default function CareWorkspace() {
           aria-current={view === 'patient' ? 'page' : undefined}
           onClick={() => switchView('patient')}
         >
-          Patient demo
+          Patient / caregiver
         </Button>
         <Button
           variant={view === 'provider' ? 'default' : 'outline'}
           aria-current={view === 'provider' ? 'page' : undefined}
           onClick={() => switchView('provider')}
         >
-          Clinic demo
+          Doctor workspace
         </Button>
       </nav>
-      {view === 'patient' && <VoiceControls scope={`${view}-${step === 4 ? 'complete' : 'active'}`} />}
+      {view === 'patient' && <details className="care-access-bar"><summary>Voice controls · use without touching</summary><VoiceControls scope={`${view}-${step === 4 ? 'complete' : 'active'}`} /></details>}
       {view === 'website' && <AboutCare navigate={switchView} />}
-      <div hidden={view !== 'provider'}>
+      {view === 'provider' && <section className="care-clinic-heading">
+        <p className="care-eyebrow">DOCTOR WORKSPACE</p>
+        <h1>Jordan Ellis <span>Demo patient</span></h1>
+        <p>{baseline ? 'Baseline reviewed' : 'Baseline needs review'} · {assigned ? plan.title : 'Plan not assigned'}</p>
+        <nav className="care-clinic-nav" aria-label="Doctor workspace sections">
+          {([['review', 'Patient review'], ['plan', 'Baseline & plan'], ['tools', 'Tools & activity']] as const).map(([id, label]) => <Button key={id} variant={clinicSection === id ? 'default' : 'outline'} aria-current={clinicSection === id ? 'page' : undefined} onClick={() => setClinicSection(id)}>{label}</Button>)}
+        </nav>
+      </section>}
+      <div hidden={view !== 'provider' || clinicSection !== 'plan'}>
         <div className="care-provider">
+          <section className="care-pathway"><h2>Begin with the physician baseline</h2><p>Review the evaluation, confirm consent and support, then assign the follow-up plan. Home observations should answer the clinical goals set here.</p><ol><li>Physician evaluation</li><li>Baseline & goals</li><li>Assigned home tasks</li><li>Trend review</li><li>Reassessment</li></ol></section>
           <ClinicIntake
             baseline={baseline}
             setBaseline={setBaseline}
@@ -460,7 +470,7 @@ export default function CareWorkspace() {
               ])
             }
           />
-          <section className="care-card">
+          <details className="care-card care-report-export"><summary>Export the demo case</summary>
             <h2>Transfer & reporting</h2>
             <p>
               Export the synthetic case with its approved baseline, check-ins,
@@ -505,16 +515,20 @@ export default function CareWorkspace() {
             >
               Export case report
             </Button>
-          </section>
+          </details>
         </div>
       </div>
       {view === 'website' ? null : view === 'patient' ? (
         <main className={`care-patient ${step === 3 ? "care-practice-page" : ""}`}>
           <div className="care-greeting">
             <p>YOUR DAILY CHECK-IN</p>
-            <h1>{step === 3 ? "Your camera practice" : "Hello, Jordan."}</h1>
-            <span>One step at a time. Take as long as you need.</span>
+            <h1>{step === 3 ? "Your camera practice" : actor === 'Caregiver' ? "Helping Jordan today" : "Hello, Jordan."}</h1>
+            <span>{actor === 'Caregiver' ? 'Help with setup. Let Jordan answer when possible.' : 'One step at a time. Take as long as you need.'}</span>
           </div>
+          <ol className="care-journey" aria-label="Your check-in stages">
+            {['Check in', 'Camera practice', 'Finish'].map((label, index) => <li key={label} aria-current={(step < 3 ? 0 : step === 3 ? 1 : 2) === index ? 'step' : undefined}><span>{index + 1}</span>{label}</li>)}
+          </ol>
+          {step === 0 && <section className="care-today" aria-label="Today’s plan"><h2>Today’s plan</h2><strong>{assigned ? plan.task : 'Waiting for your care plan'}</strong><p>{assigned ? 'Seated camera setup and a short check-in. This demo does not prescribe exercises.' : 'Your doctor sets the goals and assigns what to do at home.'}</p><span>Next check-in: {scheduledSession ? new Date(scheduledSession).toLocaleString() : 'To be arranged by your care team'}</span></section>}
           <details className="care-settings">
             <summary>Make this easier to use</summary>
             <label>
@@ -623,8 +637,7 @@ export default function CareWorkspace() {
                 </div>
                 {actor === 'Caregiver' && (
                   <p className="care-hint">
-                    Demo caregiver access. Answers will be marked “Caregiver
-                    reported.”
+                    Answers will be marked “Caregiver reported.” Read each question aloud if helpful. Choose “I need help answering” when you are unsure. This demo does not verify caregiver authorization.
                   </p>
                 )}
                 <p>
@@ -646,7 +659,7 @@ export default function CareWorkspace() {
                     </Button>
                     <Button
                       variant="outline"
-                      onClick={() => switchView('provider')}
+                      onClick={() => { setClinicSection('plan'); switchView('provider'); }}
                     >
                       Set up the full clinic demo
                     </Button>
@@ -931,14 +944,15 @@ export default function CareWorkspace() {
             </div>
           )}
           <p className="care-footnote">
-            Next visit: care-team review · Demonstration schedule
+            Demo only · Check-ins stay in this page. Your clinic is not being notified.
           </p>
         </main>
       ) : (
         <main className="care-provider">
+          <div hidden={clinicSection !== 'review'}>
           <div className="care-greeting">
-            <p>CLINICAL WORKSPACE</p>
-            <h1>Every check-in, in context.</h1>
+            <p>PATIENT REVIEW</p>
+            <h2>What needs your attention?</h2>
             <span>
               Jordan Ellis · Synthetic patient · Review before interpretation
             </span>
@@ -967,6 +981,15 @@ export default function CareWorkspace() {
               <span>Usability responses</span>
             </div>
           </div>
+          <section className="care-domain-panel" aria-label="Clinical outcome domains"><h2>Baseline and follow-up</h2><p>Review each domain against the physician’s goals. Camera quality is not a clinical outcome.</p><div className="care-domain-grid">{[
+            ['Neurologic', 'SARA · coordination · speech', 'No validated neurologic follow-up recorded'],
+            ['Mobility', 'Gait · transfers · assistance', baseline ? 'Baseline available in Baseline & plan; follow-up not established' : 'Baseline not reviewed'],
+            ['Safety', 'Falls · near-falls · home support', sessions.some(s => s.status === 'Needs review') ? 'Check-in flagged for review below' : 'No structured fall assessment recorded'],
+            ['Function', 'Daily activities · caregiver support', 'No functional outcome recorded'],
+            ['Tolerance', 'Fatigue · exertion · recovery', sessions.length ? 'Reported symptoms available in the review queue' : 'Awaiting patient check-in'],
+          ].map(([title, detail, state]) => <article key={title}><h3>{title}</h3><p>{detail}</p><span>{state}</span></article>)}</div><Button variant="outline" onClick={() => setClinicSection('plan')}>Review baseline & assigned plan</Button></section>
+          </div>
+          <div hidden={clinicSection !== 'tools'}>
           <TrainingExamples clinic />
           <DeviceReadiness
             audit={(kind, detail) =>
@@ -984,6 +1007,8 @@ export default function CareWorkspace() {
             }
           />
           <VisionEngineCheck />
+          </div>
+          <div hidden={clinicSection !== 'review'}>
           <div className="care-provider-grid">
             <section className="care-card">
               <h2>
@@ -995,7 +1020,7 @@ export default function CareWorkspace() {
                   evidence record.
                 </p>
               )}
-              {sessions.map((s) => (
+              {[...sessions].sort((a, b) => Number(b.status === 'Needs review') - Number(a.status === 'Needs review') || b.id - a.id).map((s) => (
                 <button
                   className="care-session"
                   aria-pressed={selected === s.id}
@@ -1209,6 +1234,8 @@ export default function CareWorkspace() {
               )}
             </section>
           </div>
+          </div>
+          <div hidden={clinicSection !== 'tools'}>
           <section className="care-card">
             <h2>Monitoring capabilities</h2>
             <p>
@@ -1251,6 +1278,7 @@ export default function CareWorkspace() {
               ))}
             </ol>
           </section>
+          </div>
         </main>
       )}
     </div>
