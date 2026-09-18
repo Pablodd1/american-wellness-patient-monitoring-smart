@@ -1,3 +1,4 @@
+import ClinicalExplainer from './clinical-explainer';
 import { Button } from '@/components/ui/button';
 export default function AboutCare({
   navigate,
@@ -27,6 +28,7 @@ export default function AboutCare({
         </div>
         <span>Synthetic-data MVP demonstration</span>
       </section>
+      <ClinicalExplainer />
       <section className="care-card">
         <h2>One care journey, three perspectives</h2>
         <div className="care-capabilities">

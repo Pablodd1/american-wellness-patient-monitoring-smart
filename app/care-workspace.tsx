@@ -14,7 +14,10 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import './care-workspace.css';
+import { DAILY_DOMAINS, DAILY_ANSWERS, dailyNeedsReview } from '@/lib/daily-report.mjs';
 import AboutCare from './about-care';
+import ProviderVisualSummary from './provider-visual-summary';
+import ClinicalExplainer from './clinical-explainer';
 import VoiceControls from './voice-controls';
 import TrainingExamples from './training-examples';
 import VisionEngineCheck, {
@@ -74,6 +77,7 @@ type Session = {
   actor: string;
   profile: Profile;
   symptom: string;
+  dailyReport?: Record<string,string>;
   status: 'Needs review' | 'Ready for review' | 'Reviewed';
   note: string;
   camera: string;
@@ -126,6 +130,7 @@ export default function CareWorkspace() {
   const [contrast, setContrast] = useState(false);
   const [support, setSupport] = useState<string[]>([]);
   const [step, setStep] = useState(0);
+  const [dailyReport, setDailyReport] = useState<Record<string,string>>({});
   const [symptom, setSymptom] = useState('');
   const [ready, setReady] = useState(false);
   const [held, setHeld] = useState(false);
@@ -342,7 +347,8 @@ export default function CareWorkspace() {
       actor,
       profile,
       symptom: symptom || 'Not reported',
-      status: stopped ? 'Needs review' : 'Ready for review',
+      dailyReport: { ...dailyReport },
+      status: stopped || dailyNeedsReview(dailyReport) ? 'Needs review' : 'Ready for review',
       note: '',
       camera,
       microphone,
@@ -669,6 +675,7 @@ export default function CareWorkspace() {
                   disabled={!assigned}
                   className="care-primary"
                   onClick={() => {
+                    setDailyReport({});
                     handEvidence.current = null;
                     visualEvidence.current = [];
                     visionReadiness.current = null;
@@ -685,6 +692,7 @@ export default function CareWorkspace() {
               </>
             )}
             {step === 1 && (
+              <><section className="care-task-brief"><h3>Changes over the past 24 hours</h3><p>Patient or caregiver report. Leave an answer unreported if unknown. This checklist is not a diagnosis or validated symptom score.</p><div className="care-daily-fields">{DAILY_DOMAINS.map(([key,label])=><label key={key}>{label}<select value={dailyReport[key]??'Not reported'} onChange={e=>setDailyReport(old=>({...old,[key]:e.target.value}))}>{DAILY_ANSWERS.map(answer=><option key={answer}>{answer}</option>)}</select></label>)}</div><p>New concerns or uncertainty pause camera practice for review. This demo does not notify your clinic; contact your care team directly. For an emergency, call your local emergency number.</p></section>
               <div className="care-choices">
                 {[
                   'About the same',
@@ -698,7 +706,7 @@ export default function CareWorkspace() {
                     onClick={() => {
                       setSymptom(answer);
                       log('Symptom report', answer);
-                      if (answer === 'Something feels worse') {
+                      if (answer === 'Something feels worse' || dailyNeedsReview(dailyReport)) {
                         setHeld(true);
                         setNotice(
                           'Please stop here and contact your care team. This demonstration sends no notification.',
@@ -710,7 +718,7 @@ export default function CareWorkspace() {
                     {answer}
                   </Button>
                 ))}
-              </div>
+              </div></>
             )}
             {step === 2 && (
               <>
@@ -981,15 +989,17 @@ export default function CareWorkspace() {
               <span>Usability responses</span>
             </div>
           </div>
+          <ProviderVisualSummary sessions={sessions} baseline={baseline} />
           <section className="care-domain-panel" aria-label="Clinical outcome domains"><h2>Baseline and follow-up</h2><p>Review each domain against the physician’s goals. Camera quality is not a clinical outcome.</p><div className="care-domain-grid">{[
             ['Neurologic', 'SARA · coordination · speech', 'No validated neurologic follow-up recorded'],
-            ['Mobility', 'Gait · transfers · assistance', baseline ? 'Baseline available in Baseline & plan; follow-up not established' : 'Baseline not reviewed'],
+            ['Mobility', 'Gait · transfers · assistance', 'Review imported measures; mobility baseline and follow-up are not inferred'],
             ['Safety', 'Falls · near-falls · home support', sessions.some(s => s.status === 'Needs review') ? 'Check-in flagged for review below' : 'No structured fall assessment recorded'],
             ['Function', 'Daily activities · caregiver support', 'No functional outcome recorded'],
             ['Tolerance', 'Fatigue · exertion · recovery', sessions.length ? 'Reported symptoms available in the review queue' : 'Awaiting patient check-in'],
           ].map(([title, detail, state]) => <article key={title}><h3>{title}</h3><p>{detail}</p><span>{state}</span></article>)}</div><Button variant="outline" onClick={() => setClinicSection('plan')}>Review baseline & assigned plan</Button></section>
           </div>
           <div hidden={clinicSection !== 'tools'}>
+          <ClinicalExplainer />
           <TrainingExamples clinic />
           <DeviceReadiness
             audit={(kind, detail) =>
@@ -1045,6 +1055,7 @@ export default function CareWorkspace() {
                 .filter((s) => s.id === selected)
                 .map((s) => (
                   <div key={s.id}>
+                    <h3>Daily concerns · past 24 hours</h3><p>{s.actor} report. Repeated reports may describe the same event; do not sum as incident counts.</p><dl className="care-evidence">{DAILY_DOMAINS.map(([key,label])=><div key={key}><dt>{label}</dt><dd>{s.dailyReport?.[key]??'Not reported'}</dd></div>)}</dl>
                     <dl className="care-evidence">
                       <dt>Reported change</dt>
                       <dd>{s.symptom}</dd>

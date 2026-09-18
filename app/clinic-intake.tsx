@@ -313,6 +313,8 @@ export default function ClinicIntake({
         <>
           <h3>Baseline comparison</h3>
           <p>{comparison.reason}</p>
+          <p>Paired values use the same scale within each measurement. Numeric change does not establish improvement or treatment effect.</p>
+          <div className="care-quality-chart">{comparison.changes.filter(m=>m.delta !== null && m.baseline !== null).map(m=><article key={`plot-${m.name}`}><h4>{m.name} · {m.unit}</h4><p>Baseline: {m.baseline}</p><div className="care-quality-bar"><div style={{width:`${100*m.baseline!/Math.max(m.baseline!,m.followup,1)}%`}} /></div><p>Follow-up: {m.followup}</p><div className="care-quality-bar"><div style={{width:`${100*m.followup/Math.max(m.baseline!,m.followup,1)}%`,background:'#795548'}} /></div><p>Change: {m.delta!>0?'+':''}{m.delta} {m.unit}</p></article>)}</div>
           {comparison.changes.map((m) => (
             <p key={m.name}>
               <strong>{m.name}</strong>: {m.baseline ?? 'Missing'} →{' '}

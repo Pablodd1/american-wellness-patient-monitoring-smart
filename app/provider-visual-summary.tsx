@@ -1,0 +1,18 @@
+import { DAILY_DOMAINS } from '@/lib/daily-report.mjs';
+import type { FaceBodyEvidence } from './face-body-tracking';
+import type { Baseline } from './clinic-intake';
+type Row = {id:number;time:string;actor:string;symptom:string;status:string;dailyReport?:Record<string,string>;visualEvidence:FaceBodyEvidence[]};
+export default function ProviderVisualSummary({sessions,baseline}:{sessions:Row[];baseline:Baseline|null}) {
+  const attempts=sessions.flatMap(s=>s.visualEvidence.map(v=>({session:s,item:v})));
+  const sampled=attempts.reduce((n,r)=>n+r.item.summary.attempted,0);
+  const usable=attempts.reduce((n,r)=>n+r.item.summary.usable,0);
+  return <section className="care-card" aria-label="Provider evidence overview">
+    <h2>Evidence at a glance</h2><p>Single demo patient · reports and camera evidence are separate. These charts describe acquisition and workflow, not disease severity.</p>
+    <div className="care-domain-grid"><article><h3>Physician baseline</h3><strong>{baseline?'Reviewed baseline':'Not established'}</strong><p>{baseline?`${baseline.reviewer} · ${new Date(baseline.approvedAt).toLocaleString()}`:'Review an evaluation before interpreting change.'}</p></article><article><h3>Camera evidence</h3><strong>{sampled?`${usable} / ${sampled} usable frames`:'Not acquired'}</strong>{sampled>0&&<><progress max={sampled} value={usable} aria-label="Usable camera frames"/><p>{sampled-usable} excluded frames · exclusions do not indicate impairment.</p></>}</article><article><h3>Clinical trajectory</h3><strong>Not established</strong><p>No validated neurologic trend is generated from camera framing or elbow angles. Compatible imported measurements can be compared in Baseline & plan.</p></article></div>
+    <h3>Patient / caregiver report timeline</h3>
+    {!sessions.length?<p>No reports yet. Complete a demo check-in to populate this timeline.</p>:<ol className="care-report-timeline">{sessions.map(s=><li key={s.id}><time>{new Date(s.time).toLocaleString()}</time><strong>{s.symptom}</strong>{DAILY_DOMAINS.filter(([key])=>['New or worse concern','Unsure / need help'].includes(s.dailyReport?.[key]??'')).map(([key,label])=><p key={key}><strong>{label}: {s.dailyReport?.[key]}</strong></p>)}<div>{s.actor} report · {s.status}</div></li>)}</ol>}
+    <h3>Camera quality by attempt</h3><p>Teal = usable sampled frames; gray = excluded. Higher coverage means more available evidence, not better patient health.</p>
+    {!attempts.length?<p>No face/body attempts recorded. No example values are substituted.</p>:<div className="care-quality-chart">{attempts.map(({session:s,item:v},i)=><article key={`${s.id}-${i}`}><strong>{v.mode==='body'?'Seated body':'Face'} · {new Date(v.startedAt).toLocaleTimeString()}</strong><div className="care-quality-bar" aria-label={`${v.summary.usable} usable of ${v.summary.attempted} sampled frames`}><div style={{width:`${v.summary.attempted?100*v.summary.usable/v.summary.attempted:0}%`}}/></div><p>{v.summary.usable}/{v.summary.attempted} usable · {v.summary.effectiveSampleFps?.toFixed(1)??'Unavailable'} samples/s · {v.summary.gapsOver500ms} sampling gaps over 0.5 s</p><p>{v.guidedTask?`${(v.guidedTask.elapsedMs/1000).toFixed(1)} seconds of guided cues; ${v.guidedTask.completed?'cue sequence completed':'incomplete'}. Not verified repetitions.`:'Framing observation only.'}</p></article>)}</div>}
+    <h3>What needs interpretation</h3><ul><li>Review reported worsening and missing information before assigning another task.</li><li>Check the task, camera setup, assistance and quality before comparing measurements.</li><li>Use the selected session below for detailed angle plots, source records and disposition.</li></ul>
+  </section>;
+}

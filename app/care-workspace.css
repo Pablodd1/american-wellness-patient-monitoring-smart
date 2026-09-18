@@ -709,3 +709,13 @@
 .care-task-sequence li {padding:10px;border-radius:8px;background:#dff1ee;font-weight:600;}
 
 .care-task-example {margin:12px 0;} .care-task-example svg {width:100%;max-height:130px;} .care-task-example figcaption {font-size:13px;}
+
+.care-quality-chart {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:16px;}
+.care-quality-chart article {border:1px solid #ccdedd;border-radius:12px;padding:16px;}
+.care-quality-bar {height:20px;background:#d9e1e3;border-radius:6px;overflow:hidden;margin-top:12px;}
+.care-quality-bar>div {height:100%;background:#087f8c;}
+.care-report-timeline {display:flex;gap:16px;overflow:auto;list-style:none;padding:12px 0;}
+.care-report-timeline li {min-width:220px;border-left:4px solid #087f8c;padding:12px;background:#f2f8f7;}
+.care-report-timeline time,.care-report-timeline strong {display:block;margin-bottom:8px;}
+
+.care-daily-fields {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:14px;} .care-daily-fields label {display:grid;gap:6px;} .care-daily-fields select {width:100%;padding:12px;background:white;border:1px solid #789a9d;border-radius:8px;color:#173e43;}
