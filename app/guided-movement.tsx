@@ -27,13 +27,14 @@ export default function GuidedMovement({ sample, fps, target, task, stop }: {
         finish('Guided demo complete; cues are not verified repetitions');
       }
     }, 100);
-    return () => clearInterval(timer);
+    return () => { clearInterval(timer); window.speechSynthesis?.cancel(); };
   }, [task]);
   const phase = movementPhase(task.current.elapsedMs);
   const waiting = !sample?.usable || sample.msk?.left == null || sample.msk?.right == null || now - sample.timeMs > 500;
   const panel = <div className="care-movement-guide">
     <div className="care-movement-title"><strong>{paused ? 'Paused — rest your arms' : waiting ? 'Waiting for clear tracking' : phase.title}</strong><b>{phase.remaining}s</b></div>
     <p aria-live="polite">{paused || waiting ? 'Rest comfortably. The cue timer is paused. Keep shoulders, elbows, wrists and hips visible.' : phase.instruction}</p>
+    <Button variant="outline" onClick={() => { if ('speechSynthesis' in window) { window.speechSynthesis.cancel(); window.speechSynthesis.speak(new SpeechSynthesisUtterance(paused || waiting ? 'Rest comfortably. Wait for clear tracking before moving.' : phase.instruction)); } }}>Repeat current instruction</Button>
     <progress max={TASK_DURATION_MS} value={task.current.elapsedMs} aria-label="Guided demo progress" />
     <div>{Math.ceil((TASK_DURATION_MS - task.current.elapsedMs) / 1000)} seconds of cues left · {fps?.toFixed(1) ?? '—'} samples/s</div>
     <div className="care-movement-values">Left {!waiting ? sample?.msk?.left?.toFixed(0) : '—'}° · Right {!waiting ? sample?.msk?.right?.toFixed(0) : '—'}°</div>

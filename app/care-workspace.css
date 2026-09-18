@@ -700,3 +700,12 @@
 .care-movement-title b {font-size:36px;font-variant-numeric:tabular-nums;}
 .care-movement-guide progress {width:100%;height:12px;accent-color:#087f8c;}
 .care-movement-values {font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;padding:8px 0;}
+
+.care-task-brief {padding:18px;border:1px solid #b6d7d6;border-radius:14px;background:#f7fbfa;margin:12px 0;}
+.care-task-brief h4 {font-size:18px;margin:16px 0 6px;}
+.care-task-brief label {display:flex;align-items:center;gap:12px;padding:14px 0;font-weight:600;}
+.care-task-brief input {width:24px;height:24px;flex-shrink:0;}
+.care-task-sequence {display:flex;gap:8px;flex-wrap:wrap;padding:0;list-style:none;}
+.care-task-sequence li {padding:10px;border-radius:8px;background:#dff1ee;font-weight:600;}
+
+.care-task-example {margin:12px 0;} .care-task-example svg {width:100%;max-height:130px;} .care-task-example figcaption {font-size:13px;}

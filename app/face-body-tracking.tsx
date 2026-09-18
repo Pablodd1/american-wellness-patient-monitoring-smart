@@ -22,6 +22,8 @@ import {
   VISUAL_QUALITY_ALGORITHM,
 } from '@/lib/visual-quality.mjs';
 
+import CameraTaskBrief from './camera-task-brief';
+import { CAMERA_TASKS } from '@/lib/camera-task.mjs';
 import GuidedMovement from './guided-movement';
 
 type Mode = 'face' | 'body';
@@ -62,6 +64,7 @@ export type FaceBodyEvidence = {
   endReason: string;
   summary: ReturnType<typeof summarizeVisualQuality>;
   samples: VisualSample[];
+  taskBrief?: typeof CAMERA_TASKS.body | typeof CAMERA_TASKS.face;
   guidedTask?: { protocol: string; elapsedMs: number; completed: boolean };
   mskAlgorithm?: string;
   feedbackVersion?: string;
@@ -109,7 +112,9 @@ export default function FaceBodyTracking({
   evidence: RefObject<FaceBodyEvidence[]>;
   shutdown: RefObject<(reason: string) => void>;
 }) {
-  const taskRef = useRef({ protocol: 'seated-elbow-demo-v1', elapsedMs: 0, completed: false });
+  const [selectedTask, setSelectedTask] = useState<Mode>('body');
+  const [taskReady, setTaskReady] = useState(false);
+  const taskRef = useRef({ protocol: 'seated-elbow-demo-v2', elapsedMs: 0, completed: false });
   const [active, setActive] = useState<Mode | null>(null);
   const [stale, setStale] = useState(false);
   const [latestSample, setLatestSample] = useState<VisualSample | null>(null);
@@ -320,6 +325,7 @@ export default function FaceBodyTracking({
           row = {
             source: 'Live local camera',
             clinicalUse: false,
+            taskBrief: { ...CAMERA_TASKS[mode] },
             feedbackVersion: ACQUISITION_FEEDBACK_VERSION,
             staleResultLimitMs: STALE_RESULT_MS,
             staleDisplayEvents: 0,
@@ -389,7 +395,7 @@ export default function FaceBodyTracking({
             publish();
           }, STALE_RESULT_MS);
           setPoints(
-            measurement.usable && data.landmarks.length === 1
+            data.landmarks.length === 1 && (mode === 'body' || measurement.usable)
               ? mode === 'face'
                 ? detected
                 : detected
@@ -420,16 +426,23 @@ export default function FaceBodyTracking({
       className="care-hand"
       aria-label="Experimental face and body framing"
     >
-      <h3>Live tracking</h3>
+      <h3>Your camera task</h3>
+      <div className="care-choices">
+        <Button variant={selectedTask === 'body' ? 'default' : 'outline'} disabled={!!active} onClick={() => {setSelectedTask('body'); setTaskReady(false);}}>Arm movement task</Button>
+        <Button variant={selectedTask === 'face' ? 'default' : 'outline'} disabled={!!active} onClick={() => {setSelectedTask('face'); setTaskReady(false);}}>Face setup task</Button>
+      </div>
+      {!active && <CameraTaskBrief mode={selectedTask} ready={taskReady} onReady={setTaskReady} disabled={!!active} />}
+      {active && <p><strong>{CAMERA_TASKS[active].title}</strong> · {CAMERA_TASKS[active].purpose}</p>}
+
       <p>Seated demo: rest 5 seconds, then three gentle bend/return instruction cycles. This tests tracking, not a disease or treatment response.</p>
-      {active === 'body' && <GuidedMovement sample={latestSample} fps={liveSummary?.effectiveSampleFps ?? null} target={overlay?.current?.parentElement?.parentElement ?? null} task={taskRef} stop={(reason) => stop.current(reason)} />}
+      {active === 'body' && <GuidedMovement sample={latestSample} fps={liveSummary?.effectiveSampleFps ?? null} target={null} task={taskRef} stop={(reason) => stop.current(reason)} />}
 
       <p>Start below after opening the camera. Angles are experimental image measurements, not clinical range of motion.</p>
       <div className="care-choices care-visual-modes">
-        <Button
+        {selectedTask === 'face' && <Button
           variant="outline"
           disabled={
-            !cameraOn || active !== null
+            !cameraOn || active !== null || !taskReady
           }
           onClick={() => {
             setLatestSample(null); setStale(false);
@@ -438,21 +451,21 @@ export default function FaceBodyTracking({
           }}
         >
           Check face framing
-        </Button>
-        <Button
+        </Button>}
+        {selectedTask === 'body' && <Button
           variant="outline"
           disabled={
-            !cameraOn || active !== null
+            !cameraOn || active !== null || !taskReady
           }
           onClick={() => {
             setLatestSample(null); setStale(false);
-            taskRef.current = { protocol: 'seated-elbow-demo-v1', elapsedMs: 0, completed: false };
+            taskRef.current = { protocol: 'seated-elbow-demo-v2', elapsedMs: 0, completed: false };
             setStatus('Loading local body model…');
             setActive('body');
           }}
         >
           Start seated MSK tracking
-        </Button>
+        </Button>}
         {active && (
           <Button
             variant="outline"
@@ -501,6 +514,7 @@ export default function FaceBodyTracking({
         (mode) =>
           snapshots[mode] && (<details key={mode} ><summary>{mode === 'body' ? 'Body' : 'Face'} results · {snapshots[mode].summary.usable} usable frames</summary><FaceBodyAnalytics evidence={snapshots[mode]} /></details>),
       )}
+      <p className="care-hint">Visible body dots can assist setup even when the full task is not measurable. Missing or unclear joints are excluded from measurements.</p>
       <p className="care-hint">
         Experimental acquisition aid only. Poor framing becomes missing
         evidence, never a low health score.
@@ -522,6 +536,7 @@ export function FaceBodyAnalytics({
       <h3>{item.mode === 'face' ? 'Face' : 'Seated body'} framing quality</h3>
       <p><strong>{summary.usable === 0 ? 'No usable acquisition evidence' : 'Acquisition evidence only — clinical interpretation pending'}</strong></p>
       {item.guidedTask && <p>Guided demo: {(item.guidedTask.elapsedMs / 1000).toFixed(1)} / 29 seconds of cues. {item.guidedTask.completed ? 'Cue sequence completed' : 'Incomplete'}. Cues are not verified repetitions or a clinical assessment.</p>}
+      {item.taskBrief && <details open><summary>Task and instructions used</summary><p>{item.taskBrief.title} · {item.taskBrief.id}</p><p>{item.taskBrief.purpose}</p><p>{item.taskBrief.setup}</p><p>{item.taskBrief.instructions}</p><p>{item.taskBrief.measurement}</p><p>{item.taskBrief.interpretation}</p></details>}
       <p>Source: local model-estimated landmarks. No hidden joints are filled in by this application; visible estimates are not independently verified anatomical positions.</p>
       {item.mode === 'body' && item.mskAlgorithm && (
         <div>
