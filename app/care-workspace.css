@@ -695,3 +695,8 @@
 @media(max-width: 640px) { .care-domain-grid { grid-template-columns: 1fr; } .care-clinic-nav { display: grid; grid-template-columns: 1fr; } .care-journey li { flex-direction: column; align-items: flex-start; } .care-today, .care-pathway, .care-domain-panel { padding: 18px; } }
 .care-training { padding: 16px; border: 1px solid #83a9ba; border-radius: 14px; margin: 20px 0; background: #f8fafc; }
 .care-training svg { display: block; max-width: 500px; width: 100%; background: white; }
+.care-app .care-movement-guide {position:relative;padding:18px;background:#eef9f8;color:#123f44;border:2px solid #087f8c;border-radius:14px;margin-top:12px;}
+.care-movement-title {display:flex;justify-content:space-between;gap:12px;font-size:21px;}
+.care-movement-title b {font-size:36px;font-variant-numeric:tabular-nums;}
+.care-movement-guide progress {width:100%;height:12px;accent-color:#087f8c;}
+.care-movement-values {font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;padding:8px 0;}

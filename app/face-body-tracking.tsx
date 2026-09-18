@@ -22,6 +22,8 @@ import {
   VISUAL_QUALITY_ALGORITHM,
 } from '@/lib/visual-quality.mjs';
 
+import GuidedMovement from './guided-movement';
+
 type Mode = 'face' | 'body';
 type FrameScheduler = 'video-frame-callback-v1' | 'timer-currentTime-v1';
 type PresentedFrameMetadata = { presentedFrames?: number };
@@ -52,6 +54,7 @@ export type FaceBodyEvidence = {
   cameraLabel: string;
   facingMode: string | null;
   cameraFps: number | null;
+  inferenceMaxDimension?: number;
   frameScheduler: FrameScheduler;
   presentedFrameCallbackSamples: number | null;
   presentedFrameGapsBetweenSamples: number | null;
@@ -59,6 +62,7 @@ export type FaceBodyEvidence = {
   endReason: string;
   summary: ReturnType<typeof summarizeVisualQuality>;
   samples: VisualSample[];
+  guidedTask?: { protocol: string; elapsedMs: number; completed: boolean };
   mskAlgorithm?: string;
   feedbackVersion?: string;
   staleResultLimitMs?: number;
@@ -105,6 +109,7 @@ export default function FaceBodyTracking({
   evidence: RefObject<FaceBodyEvidence[]>;
   shutdown: RefObject<(reason: string) => void>;
 }) {
+  const taskRef = useRef({ protocol: 'seated-elbow-demo-v1', elapsedMs: 0, completed: false });
   const [active, setActive] = useState<Mode | null>(null);
   const [stale, setStale] = useState(false);
   const [latestSample, setLatestSample] = useState<VisualSample | null>(null);
@@ -144,6 +149,7 @@ export default function FaceBodyTracking({
     const samples: VisualSample[] = [];
     const publish = () => {
       if (!row) return;
+      if (mode === 'body') row.guidedTask = { ...taskRef.current };
       const snapshot = copy(row, samples);
       const index = evidence.current.findIndex((item) => item.startedAt === row!.startedAt && item.mode === mode);
       evidence.current =
@@ -264,7 +270,8 @@ export default function FaceBodyTracking({
         lastPresentedFrames = presentedFrames;
       }
       try {
-        const bitmap = await createImageBitmap(element);
+        const ratio = Math.min(1, 640 / Math.max(element.videoWidth, element.videoHeight));
+        const bitmap = await createImageBitmap(element, { resizeWidth: Math.round(element.videoWidth * ratio), resizeHeight: Math.round(element.videoHeight * ratio) });
         if (cancelled) {
           bitmap.close();
           return;
@@ -330,6 +337,7 @@ export default function FaceBodyTracking({
             cameraLabel: track.label || 'Browser-selected camera',
             facingMode: settings.facingMode ?? null,
             cameraFps: settings.frameRate ?? null,
+            inferenceMaxDimension: 640,
             frameScheduler: usesVideoFrameCallback
               ? 'video-frame-callback-v1'
               : 'timer-currentTime-v1',
@@ -343,8 +351,8 @@ export default function FaceBodyTracking({
           };
           publish();
           maximum = window.setTimeout(
-            () => halt('Observation finished (30-second maximum)'),
-            30000,
+            () => halt(mode === 'body' ? 'Two-minute session limit reached' : 'Observation finished (30-second maximum)'),
+            mode === 'body' ? 120000 : 30000,
           );
           scheduleFrame(0);
         } else if (data.type === 'result' && row) {
@@ -389,9 +397,9 @@ export default function FaceBodyTracking({
           );
           setStatus(measurement.reason);
           publish();
-          if (samples.length >= 150)
+          if (samples.length >= 3600)
             halt('Observation finished (sample limit)');
-          else scheduleFrame(200);
+          else scheduleFrame(0);
         }
       };
       worker.postMessage({ type: 'init', mode });
@@ -413,6 +421,9 @@ export default function FaceBodyTracking({
       aria-label="Experimental face and body framing"
     >
       <h3>Live tracking</h3>
+      <p>Seated demo: rest 5 seconds, then three gentle bend/return instruction cycles. This tests tracking, not a disease or treatment response.</p>
+      {active === 'body' && <GuidedMovement sample={latestSample} fps={liveSummary?.effectiveSampleFps ?? null} target={overlay?.current?.parentElement?.parentElement ?? null} task={taskRef} stop={(reason) => stop.current(reason)} />}
+
       <p>Start below after opening the camera. Angles are experimental image measurements, not clinical range of motion.</p>
       <div className="care-choices care-visual-modes">
         <Button
@@ -435,6 +446,7 @@ export default function FaceBodyTracking({
           }
           onClick={() => {
             setLatestSample(null); setStale(false);
+            taskRef.current = { protocol: 'seated-elbow-demo-v1', elapsedMs: 0, completed: false };
             setStatus('Loading local body model…');
             setActive('body');
           }}
@@ -453,7 +465,7 @@ export default function FaceBodyTracking({
       <output className={`care-acquisition-state care-acquisition-${feedback.state}`} aria-live="polite" aria-atomic="true"><strong>{feedback.title}</strong><span>{feedback.instruction}</span></output>
       <p><output>{status}</output></p>
       {active && <p>Analysis: {liveSummary?.effectiveSampleFps?.toFixed(1) ?? 'Measuring'} samples/s · {liveSummary?.usable ?? 0} accepted / {liveSummary?.attempted ?? 0} sampled frames. This is not a health score.</p>}
-      {active && <p>{active === 'face' ? 'Look comfortably toward the camera. Keep one face in view. No expression or mouth movement is required.' : 'Stay seated. Your caregiver can adjust the stand until shoulders, elbows, wrists and hips are visible. Do not move to chase the dots.'}</p>}
+      {active && <p>{active === 'face' ? 'Look comfortably toward the camera. Keep one face in view. No expression or mouth movement is required.' : 'Stay seated. Follow the gentle bend/return cues beside the camera. Pause or stop at any time.'}</p>}
       {points.length > 0 && overlay?.current && createPortal(
         <svg
           className="care-live-overlay"
@@ -484,6 +496,7 @@ export default function FaceBodyTracking({
         </svg>, overlay.current
       )}
       {active === 'body' && <p className="care-live-metrics">Current projected angle · model left: {!stale && latestSample?.usable ? latestSample.msk?.left?.toFixed(0) ?? '—' : '—'} · model right: {!stale && latestSample?.usable ? latestSample.msk?.right?.toFixed(0) ?? '—' : '—'}. Degrees in the image plane; not clinical range of motion.</p>}
+      {active === 'body' && snapshots.body && <FaceBodyAnalytics evidence={snapshots.body} />}
       {(['face', 'body'] as const).map(
         (mode) =>
           snapshots[mode] && (<details key={mode} ><summary>{mode === 'body' ? 'Body' : 'Face'} results · {snapshots[mode].summary.usable} usable frames</summary><FaceBodyAnalytics evidence={snapshots[mode]} /></details>),
@@ -492,7 +505,7 @@ export default function FaceBodyTracking({
         Experimental acquisition aid only. Poor framing becomes missing
         evidence, never a low health score.
       </p>
-      <p className="care-hint">Starting another camera check retries setup only. Repeat exercises only when your clinician’s plan asks you to. No automatic camera-motion detection or exercise counting is provided.</p>
+      <p className="care-hint">Restarting MSK tracking repeats the demo cues. Follow your clinician’s plan for actual exercises. This demo does not verify repetitions or detect camera motion.</p>
     </section>
   );
 }
@@ -508,6 +521,7 @@ export function FaceBodyAnalytics({
     <div className="care-hand-analytics">
       <h3>{item.mode === 'face' ? 'Face' : 'Seated body'} framing quality</h3>
       <p><strong>{summary.usable === 0 ? 'No usable acquisition evidence' : 'Acquisition evidence only — clinical interpretation pending'}</strong></p>
+      {item.guidedTask && <p>Guided demo: {(item.guidedTask.elapsedMs / 1000).toFixed(1)} / 29 seconds of cues. {item.guidedTask.completed ? 'Cue sequence completed' : 'Incomplete'}. Cues are not verified repetitions or a clinical assessment.</p>}
       <p>Source: local model-estimated landmarks. No hidden joints are filled in by this application; visible estimates are not independently verified anatomical positions.</p>
       {item.mode === 'body' && item.mskAlgorithm && (
         <div>
@@ -534,6 +548,7 @@ export function FaceBodyAnalytics({
               measurements
             </title>
             <line x1="0" y1="179" x2="300" y2="179" stroke="currentColor" />
+            {(['left', 'right'] as const).flatMap(side => item.samples.map((sample, index) => sample.msk?.[side] == null ? null : <circle key={`dot-${side}-${index}`} cx={(sample.timeMs - item.samples[0].timeMs) / Math.max(1, item.samples.at(-1)!.timeMs - item.samples[0].timeMs) * 300} cy={180 - sample.msk[side]!} r="2" fill={side === 'left' ? '#087f8c' : '#9a3412'} />))}
             {(['left', 'right'] as const).flatMap((side) =>
               item.samples.slice(1).map((sample, index) => {
                 const prev = item.samples[index];
@@ -613,7 +628,7 @@ export function FaceBodyAnalytics({
           {item.cameraFps?.toFixed(1) ?? 'unknown'} fps. {item.calibration}.
         </p>
         <p>
-          Scheduler {item.frameScheduler}. Local worker inference:{' '}
+          Input resized proportionally to at most {item.inferenceMaxDimension ?? 'original resolution'} pixels on its longest side. Scheduler {item.frameScheduler}. Local worker inference:{' '}
           {inference.medianMs?.toFixed(1) ?? 'unavailable'} ms median,{' '}
           {inference.p95Ms?.toFixed(1) ?? 'unavailable'} ms p95 across{' '}
           {inference.samples} returned sampled frames.

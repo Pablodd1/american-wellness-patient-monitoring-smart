@@ -172,7 +172,7 @@ export default function CareWorkspace() {
         : step === 2
           ? plan.detail
           : step === 3
-            ? 'You can preview your camera and microphone. Stay seated. No movement task is prescribed in this demo.'
+            ? 'You can preview your camera and microphone. Stay seated. A guided seated elbow demo is available to test tracking. It is not a prescribed assessment.'
             : 'Your check-in is available in the provider demo view.';
 
   function log(kind: string, detail: string) {
@@ -778,7 +778,7 @@ export default function CareWorkspace() {
                 <div className="care-practice-guide">
                   <h3>Follow these steps</h3>
                   <ol><li>Stay seated with your caregiver nearby.</li><li>Place the phone or computer on a stable stand. Include your shoulders, hands and hips in the picture.</li><li>Open the camera, then start seated MSK tracking below. Rest comfortably while we check the picture.</li></ol>
-                  <p>This is a 30-second camera practice, not a prescribed exercise. No movement target or repetition count has been assigned.</p>
+                  <p>Choose Start seated MSK tracking for a guided elbow-bend demo. Follow the live countdown beside the camera. The timer pauses when tracking is unclear. No clinical movement target is assigned.</p>
                 {profile === 'ataxia' && (
                   <div className="care-choices care-observation-tabs">
                     <Button
