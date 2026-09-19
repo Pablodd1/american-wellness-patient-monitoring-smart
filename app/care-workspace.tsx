@@ -18,6 +18,9 @@ import { DAILY_DOMAINS, DAILY_ANSWERS, dailyNeedsReview } from '@/lib/daily-repo
 import AboutCare from './about-care';
 import ProviderVisualSummary from './provider-visual-summary';
 import MissionControl from './mission-control';
+import InitialEvaluation from './initial-evaluation';
+import ConnectedCase from './connected-case';
+import {useTestCase} from './use-test-case';
 import ClinicalExplainer from './clinical-explainer';
 import VoiceControls from './voice-controls';
 import TrainingExamples from './training-examples';
@@ -119,11 +122,14 @@ const capabilities = [
 ];
 
 export default function CareWorkspace() {
+  const testCase = useTestCase();
+  const [pendingCloud, setPendingCloud] = useState<Record<string,unknown>|null>(null);
+  const planVersionAtStart = useRef<string|null>(null);
   const [view, setView] = useState<'website' | 'patient' | 'provider'>(
-    'patient',
+    'provider',
   );
   const [baseline, setBaseline] = useState<Baseline | null>(null);
-  const [clinicSection, setClinicSection] = useState<'mission' | 'review' | 'plan' | 'tools'>('mission');
+  const [clinicSection, setClinicSection] = useState<'intake' | 'billing' | 'mission' | 'review' | 'plan' | 'tools'>('intake');
   const [assigned, setAssigned] = useState(false);
   const [actor, setActor] = useState('Patient');
   const [profile, setProfile] = useState<Profile>('ataxia');
@@ -231,6 +237,22 @@ export default function CareWorkspace() {
     if (view === 'patient' && step > 0) stepHeading.current?.focus();
   }, [step, view]);
 
+  // Sync clinician-approved server snapshots into the legacy patient workflow.
+  /* oxlint-disable react/react-compiler */
+  useEffect(() => {
+    const r=testCase.record;
+    if(r.approved){
+      const measurements=[];
+      if(r.sara!=='')measurements.push({name:'SARA',value:Number(r.sara),unit:'score',method:'Clinician entered',quality:'accepted'});
+      if(r.tug!=='')measurements.push({name:'TUG',value:Number(r.tug),unit:'seconds',method:'Clinician timed',quality:'accepted'});
+      const evaluation={schemaVersion:1,synthetic:true,evaluationId:r.approved.digest,patientId:'demo-jordan',evaluatedAt:r.approved.at,source:'Reviewed connected test evaluation',profile:'ataxia',protocolVersion:'clinician-selected-test-plan-v1',setup:r.instructions,measurements};
+      setBaseline({evaluation,approvedAt:r.approved.at,reviewer:r.approved.reviewer,sourceText:r.note});setProfile('ataxia');setAssigned(true);setScheduledSession(r.followupDate);setObservationPanel('face-body');
+    }else if(testCase.revision>0){setAssigned(false);setBaseline(null);}
+  }, [testCase.record, testCase.revision]);
+  /* oxlint-enable react/react-compiler */
+  async function syncPending(payload:Record<string,unknown>){
+    setPendingCloud(payload);if(await testCase.command('session',{session:payload}))setPendingCloud(null);
+  }
   function loadPatientTestCase() {
     const sourceText = JSON.stringify(exampleEvaluation, null, 2);
     const evaluation = parseEvaluation(sourceText);
@@ -380,6 +402,10 @@ export default function CareWorkspace() {
           : Math.round((performance.now() - startedAt.current) / 100) / 10,
       usability: null,
     };
+    if(planVersionAtStart.current && testCase.record.consent){
+      const cameraSummary=row.visualEvidence.map(v=>`${v.taskBrief?.title||v.mode}: ${v.summary.usable}/${v.summary.attempted} usable frames. Last projected elbow angles: ${v.samples.at(-1)?.msk?.left??'unavailable'} / ${v.samples.at(-1)?.msk?.right??'unavailable'}. Last head/shoulder axis tilt: ${v.samples.at(-1)?.headAlignment??'unavailable'} degrees. ${v.endReason}. Algorithm ${v.algorithm}; model ${v.model}; started ${v.startedAt}; ended ${v.endedAt}.`).join('\n');
+      void syncPending({id:crypto.randomUUID(),planVersion:planVersionAtStart.current,actor,symptom:row.symptom,dailyReport:row.dailyReport,stopped,durationSeconds:row.durationSeconds,cameraSummary:cameraSummary||'No camera measurements captured; missing evidence is not normal.'});
+    }
     startedAt.current = null;
     setSessions((old) => [...old, row]);
     setSelected(row.id);
@@ -396,7 +422,7 @@ export default function CareWorkspace() {
     setNotice(
       stopped
         ? 'Stopped. Stay safely seated. This demo has not contacted anyone. In a US emergency, call 911 from your phone.'
-        : 'Saved for this open demo. Your provider view now shows this check-in.',
+        : planVersionAtStart.current ? 'Assessment completed locally. Check the private-storage status above for receipt or retry.' : 'Saved for this open demo. Your provider view now shows this check-in.',
     );
   }
   function switchView(next: 'website' | 'patient' | 'provider') {
@@ -409,8 +435,7 @@ export default function CareWorkspace() {
       className={`care-app ${large ? 'care-large' : ''} ${contrast ? 'care-contrast' : ''}`}
     >
       <div className="care-banner">
-        Synthetic patient demo · Optional live device observations · Records
-        stay in this open page
+        Fictional-record test · Connected summaries save privately · Camera video and audio stay on device
       </div>
       <header className="care-header">
         <div>
@@ -420,6 +445,7 @@ export default function CareWorkspace() {
         <span>Patient Monitoring Smart</span>
       </header>
       <nav className="care-view" aria-label="Care workspace">
+        <Button variant={view === 'provider' && clinicSection === 'intake' ? 'default' : 'outline'} onClick={()=>{setClinicSection('intake');switchView('provider');}}>Initial evaluation</Button>
         <Button
           variant={view === 'website' ? 'default' : 'outline'}
           aria-current={view === 'website' ? 'page' : undefined}
@@ -437,7 +463,7 @@ export default function CareWorkspace() {
         <Button
           variant={view === 'provider' ? 'default' : 'outline'}
           aria-current={view === 'provider' ? 'page' : undefined}
-          onClick={() => switchView('provider')}
+          onClick={() => {setClinicSection('mission');switchView('provider');}}
         >
           Doctor workspace
         </Button>
@@ -446,19 +472,22 @@ export default function CareWorkspace() {
       {view === 'website' && <AboutCare navigate={switchView} />}
       {view === 'provider' && <section className="care-clinic-heading">
         <p className="care-eyebrow">DOCTOR WORKSPACE</p>
-        <h1>{clinicSection === 'mission' ? 'Mission control' : 'Jordan Ellis'} <span>{clinicSection === 'mission' ? 'Clinician & billing demonstration' : 'Live demo patient'}</span></h1>
+        <h1>{clinicSection === 'intake' ? 'Initial evaluation' : clinicSection === 'mission' ? 'Mission control' : testCase.record.alias} <span>{clinicSection === 'mission' ? 'Clinician & billing demonstration' : 'Live demo patient'}</span></h1>
         {clinicSection !== 'mission' && <p>{baseline ? 'Baseline reviewed' : 'Baseline needs review'} · {assigned ? plan.title : 'Plan not assigned'}</p>}
         <nav className="care-clinic-nav" aria-label="Doctor workspace sections">
-          {([['mission', 'Mission control'], ['review', 'Live demo review'], ['plan', 'Baseline & plan'], ['tools', 'Tools & activity']] as const).map(([id, label]) => <Button key={id} variant={clinicSection === id ? 'default' : 'outline'} aria-current={clinicSection === id ? 'page' : undefined} onClick={() => setClinicSection(id)}>{label}</Button>)}
+          {([['intake', 'Initial evaluation'], ['mission', 'Mission control'], ['billing', 'Billing handoff'], ['review', 'Live demo review'], ['plan', 'Legacy JSON import'], ['tools', 'Tools & activity']] as const).map(([id, label]) => <Button key={id} variant={clinicSection === id ? 'default' : 'outline'} aria-current={clinicSection === id ? 'page' : undefined} onClick={() => setClinicSection(id)}>{label}</Button>)}
         </nav>
       </section>}
+      <section className="care-card ce-storage"><strong>Private connected test record</strong><output className="care-notice">{testCase.status}</output><Button variant="outline" disabled={testCase.busy || step===3} onClick={()=>void testCase.load()}>Reload saved test record</Button>{!testCase.connected&&<p>Sign in through the private hosted site to save a fictional record. Production patient/doctor logins are not configured.</p>}{pendingCloud&&<Button disabled={testCase.busy} onClick={()=>void syncPending(pendingCloud)}>Retry saving assessment summary</Button>}</section>
+      <div hidden={view !== 'provider' || clinicSection !== 'intake'}><InitialEvaluation key={testCase.revision} record={testCase.record} busy={testCase.busy} connected={testCase.connected} active={view==='provider'&&clinicSection==='intake'} save={testCase.command} onPatient={()=>{setStep(0);switchView('patient');}}/></div>
+      <div hidden={view !== 'provider' || !['mission','billing'].includes(clinicSection)} className="care-provider"><ConnectedCase record={testCase.record} busy={testCase.busy} command={testCase.command} onEvaluation={()=>setClinicSection('intake')}/></div>
       <div hidden={view !== 'provider' || clinicSection !== 'mission'}>
         <MissionControl liveCount={sessions.length} onLive={() => switchView('patient')} onReview={() => setClinicSection('review')} />
       </div>
       <div hidden={view !== 'provider' || clinicSection !== 'plan'}>
         <div className="care-provider">
           <section className="care-pathway"><h2>Begin with the physician baseline</h2><p>Review the evaluation, confirm consent and support, then assign the follow-up plan. Home observations should answer the clinical goals set here.</p><ol><li>Physician evaluation</li><li>Baseline & goals</li><li>Assigned home tasks</li><li>Trend review</li><li>Reassessment</li></ol></section>
-          <ClinicIntake
+          <fieldset disabled={testCase.revision>0}><ClinicIntake
             baseline={baseline}
             setBaseline={setBaseline}
             assigned={assigned}
@@ -479,7 +508,7 @@ export default function CareWorkspace() {
                 },
               ])
             }
-          />
+          /></fieldset>
           <details className="care-card care-report-export"><summary>Export the demo case</summary>
             <h2>Transfer & reporting</h2>
             <p>
@@ -532,13 +561,14 @@ export default function CareWorkspace() {
         <main className={`care-patient ${step === 3 ? "care-practice-page" : ""}`}>
           <div className="care-greeting">
             <p>YOUR DAILY CHECK-IN</p>
-            <h1>{step === 3 ? "Your camera practice" : actor === 'Caregiver' ? "Helping Jordan today" : "Hello, Jordan."}</h1>
-            <span>{actor === 'Caregiver' ? 'Help with setup. Let Jordan answer when possible.' : 'One step at a time. Take as long as you need.'}</span>
+            <h1>{step === 3 ? "Your camera practice" : actor === 'Caregiver' ? `Helping ${testCase.record.alias} today` : `Hello, ${testCase.record.alias}.`}</h1>
+            <span>{actor === 'Caregiver' ? `Help with setup. Let ${testCase.record.alias} answer when possible.` : 'One step at a time. Take as long as you need.'}</span>
           </div>
           <ol className="care-journey" aria-label="Your check-in stages">
             {['Check in', 'Camera practice', 'Finish'].map((label, index) => <li key={label} aria-current={(step < 3 ? 0 : step === 3 ? 1 : 2) === index ? 'step' : undefined}><span>{index + 1}</span>{label}</li>)}
           </ol>
-          {step === 0 && <section className="care-today" aria-label="Today’s plan"><h2>Today’s plan</h2><strong>{assigned ? plan.task : 'Waiting for your care plan'}</strong><p>{assigned ? 'Seated camera setup and a short check-in. This demo does not prescribe exercises.' : 'Your doctor sets the goals and assigns what to do at home.'}</p><span>Next check-in: {scheduledSession ? new Date(scheduledSession).toLocaleString() : 'To be arranged by your care team'}</span></section>}
+          {testCase.record.approved && <section className="care-card"><h2>Your approved test plan</h2><p>{testCase.record.alias} · {testCase.record.goals}</p><p>{testCase.record.clinicalPlan}</p><p>{testCase.record.instructions}</p><p>Tasks: {testCase.record.tasks.join(', ')} · {testCase.record.frequency} · Follow-up: {testCase.record.followupDate}</p><p>Approved by {testCase.record.approved.reviewer}. If an assessment is held for review, the clinician must review it before another check-in.</p></section>}
+          {step === 0 && <section className="care-today" aria-label="Today’s plan"><h2>Today’s plan</h2><strong>{assigned ? plan.task : 'Waiting for your care plan'}</strong><p>{assigned ? 'Seated camera setup and a short check-in. This demo does not prescribe exercises.' : 'Your doctor sets the goals and assigns what to do at home.'}</p><span>Next check-in: {scheduledSession ? (scheduledSession.length===10?scheduledSession:new Date(scheduledSession).toLocaleString()) : 'To be arranged by your care team'}</span></section>}
           <details className="care-settings">
             <summary>Make this easier to use</summary>
             <label>
@@ -640,8 +670,8 @@ export default function CareWorkspace() {
                     >
                       <Users />
                       {role === 'Patient'
-                        ? 'I am Jordan'
-                        : 'I am helping Jordan'}
+                        ? 'I am the patient'
+                        : 'I am the caregiver'}
                     </Button>
                   ))}
                 </div>
@@ -664,7 +694,7 @@ export default function CareWorkspace() {
                       Load a synthetic coordination plan to test this patient
                       experience without entering clinic information.
                     </p>
-                    <Button variant="outline" onClick={loadPatientTestCase}>
+                    <Button variant="outline" disabled={testCase.revision>0} onClick={loadPatientTestCase}>
                       Load synthetic test plan
                     </Button>
                     <Button
@@ -676,7 +706,7 @@ export default function CareWorkspace() {
                   </div>
                 )}
                 <Button
-                  disabled={!assigned}
+                  disabled={!assigned || !!pendingCloud || testCase.busy || (testCase.record.approved !== null && testCase.record.sessions.some(s=>s.status==='Needs review'||s.status==='Reviewed — hold for reassessment'))}
                   className="care-primary"
                   onClick={() => {
                     setDailyReport({});
@@ -684,6 +714,7 @@ export default function CareWorkspace() {
                     visualEvidence.current = [];
                     visionReadiness.current = null;
                     startedAt.current = performance.now();
+                    planVersionAtStart.current = testCase.record.approved?.digest??null;
                     log(
                       'Check-in started',
                       `${actor} selected; plan ${profile}-v1; baseline ${baseline?.evaluation.evaluationId}.`,
@@ -747,7 +778,7 @@ export default function CareWorkspace() {
                         onChange={(e) => setReady(e.target.checked)}
                       />
                       {actor === 'Caregiver'
-                        ? 'Jordan is seated and I am ready to help.'
+                        ? 'The patient is seated and I am ready to help.'
                         : 'I am safely seated and my caregiver is here.'}
                     </label>
                     <Button
@@ -798,6 +829,7 @@ export default function CareWorkspace() {
                         observationPanel === 'hand' ? 'default' : 'outline'
                       }
                       aria-pressed={observationPanel === 'hand'}
+                      disabled={!!testCase.record.approved}
                       onClick={() => setObservationPanel('hand')}
                     >
                       Hand observation
@@ -813,7 +845,7 @@ export default function CareWorkspace() {
                     </Button>
                   </div>
                 )}
-                {profile === 'ataxia' && observationPanel === 'hand' && (
+                {profile === 'ataxia' && !testCase.record.approved && observationPanel === 'hand' && (
                   <HandTracking
                     video={video}
                     cameraOn={camera.startsWith('On')}
@@ -823,11 +855,13 @@ export default function CareWorkspace() {
                 )}
                 {(profile !== 'ataxia' || observationPanel === 'face-body') && (
                   <FaceBodyTracking
+                    key={testCase.record.approved?.digest??'fixture'}
                     video={video}
                     cameraOn={camera.startsWith('On')}
                     evidence={visualEvidence}
                     shutdown={stopFaceBodyTracking}
                     overlay={overlay}
+                    allowedTasks={testCase.record.approved ? testCase.record.tasks : undefined}
                   />
                 )}
                 </div></div>
@@ -925,11 +959,11 @@ export default function CareWorkspace() {
                 )}
                 <Button
                   className="care-primary"
-                  onClick={() => switchView('provider')}
+                  onClick={() => {setClinicSection('mission');switchView('provider');}}
                 >
                   See it in the provider demo
                 </Button>
-                <section className="care-result-summary"><h3>Results ready for clinic review</h3><p>Saved in this open demo’s clinic queue, including source, timestamps, tracking quality and every face/body attempt. Refresh clears this demo; delivery to another clinician device is not connected.</p><p>{sessions.find((s) => s.id === selected)?.visualEvidence.reduce((total, item) => total + item.summary.usable, 0) ?? 0} usable face/body frames. Missing measurements are not a health score.</p><p><strong>Next session:</strong> {scheduledSession ? new Date(scheduledSession).toLocaleString() : "Awaiting care-team schedule."} Follow your clinician’s written plan. Do not repeat an exercise because of an AI score. This demo has no prescribed exercise schedule.</p></section>
+                <section className="care-result-summary"><h3>Results ready for clinic review</h3><p>Saved in this open demo’s clinic queue, including source, timestamps, tracking quality and every face/body attempt. Refresh clears this demo; delivery to another clinician device is not connected.</p><p>{sessions.find((s) => s.id === selected)?.visualEvidence.reduce((total, item) => total + item.summary.usable, 0) ?? 0} usable face/body frames. Missing measurements are not a health score.</p><p><strong>Next session:</strong> {scheduledSession ? (scheduledSession.length===10?scheduledSession:new Date(scheduledSession).toLocaleString()) : "Awaiting care-team schedule."} Follow your clinician’s written plan. Do not repeat an exercise because of an AI score. This demo has no prescribed exercise schedule.</p></section>
                 {!held && (
                   <Button
                     variant="outline"
@@ -956,11 +990,11 @@ export default function CareWorkspace() {
             </div>
           )}
           <p className="care-footnote">
-            Demo only · Check-ins stay in this page. Your clinic is not being notified.
+            Connected summaries save to your private test record when an approved plan is active. Legacy fixture checks stay in this page. No clinician is notified.
           </p>
         </main>
       ) : (
-        <main className="care-provider" hidden={clinicSection === 'mission'}>
+        <main className="care-provider" hidden={['mission','intake','billing'].includes(clinicSection)}>
           <div hidden={clinicSection !== 'review'}>
           <div className="care-greeting">
             <p>PATIENT REVIEW</p>

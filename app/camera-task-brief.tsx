@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { CAMERA_TASKS } from '@/lib/camera-task.mjs';
-export default function CameraTaskBrief({mode, onReady, ready, disabled}: {mode:'face'|'body'; onReady:(ready:boolean)=>void; ready:boolean; disabled:boolean}) {
+export default function CameraTaskBrief({mode, onReady, ready, disabled}: {mode:'face'|'body'|'neck'; onReady:(ready:boolean)=>void; ready:boolean; disabled:boolean}) {
   const task = CAMERA_TASKS[mode];
   const [message,setMessage] = useState('');
   useEffect(() => () => { window.speechSynthesis?.cancel(); }, [mode]);

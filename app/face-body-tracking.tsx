@@ -13,6 +13,7 @@ import { acquisitionFeedback, STALE_RESULT_MS, ACQUISITION_FEEDBACK_VERSION } fr
 import { Button } from '@/components/ui/button';
 import {
   measureMskProjection,
+  measureHeadAlignment,
   MSK_ALGORITHM,
   UPPER_BODY_EDGES,
 } from '@/lib/msk-projection.mjs';
@@ -38,13 +39,14 @@ type VisualSample = {
   centerOffset: number | null;
   frameScale: number | null;
   landmarkCount: number;
+  headAlignment?: number | null;
   msk?: { left: number | null; right: number | null };
 };
 export type FaceBodyEvidence = {
   source: 'Live local camera';
   clinicalUse: false;
   mode: Mode;
-  protocol: 'face-framing-v1' | 'seated-body-framing-v1';
+  protocol: 'face-framing-v1' | 'seated-body-framing-v1' | 'head-shoulder-observation-v1';
   algorithm: string;
   startedAt: string;
   endedAt: string | null;
@@ -64,7 +66,7 @@ export type FaceBodyEvidence = {
   endReason: string;
   summary: ReturnType<typeof summarizeVisualQuality>;
   samples: VisualSample[];
-  taskBrief?: typeof CAMERA_TASKS.body | typeof CAMERA_TASKS.face;
+  taskBrief?: typeof CAMERA_TASKS.body | typeof CAMERA_TASKS.face | typeof CAMERA_TASKS.neck;
   guidedTask?: { protocol: string; elapsedMs: number; completed: boolean };
   mskAlgorithm?: string;
   feedbackVersion?: string;
@@ -105,14 +107,16 @@ export default function FaceBodyTracking({
   evidence,
   shutdown,
   overlay,
+  allowedTasks,
 }: {
+  allowedTasks?: string[];
   overlay?: RefObject<HTMLDivElement | null>;
   video: RefObject<HTMLVideoElement | null>;
   cameraOn: boolean;
   evidence: RefObject<FaceBodyEvidence[]>;
   shutdown: RefObject<(reason: string) => void>;
 }) {
-  const [selectedTask, setSelectedTask] = useState<Mode>('body');
+  const [selectedTask, setSelectedTask] = useState<'body'|'face'|'neck'>(!allowedTasks||allowedTasks.includes('body')?'body':allowedTasks?.includes('neck')?'neck':'face');
   const [taskReady, setTaskReady] = useState(false);
   const taskRef = useRef({ protocol: 'seated-elbow-demo-v2', elapsedMs: 0, completed: false });
   const [active, setActive] = useState<Mode | null>(null);
@@ -154,7 +158,7 @@ export default function FaceBodyTracking({
     const samples: VisualSample[] = [];
     const publish = () => {
       if (!row) return;
-      if (mode === 'body') row.guidedTask = { ...taskRef.current };
+      if (mode === 'body' && selectedTask !== 'neck') row.guidedTask = { ...taskRef.current };
       const snapshot = copy(row, samples);
       const index = evidence.current.findIndex((item) => item.startedAt === row!.startedAt && item.mode === mode);
       evidence.current =
@@ -325,13 +329,13 @@ export default function FaceBodyTracking({
           row = {
             source: 'Live local camera',
             clinicalUse: false,
-            taskBrief: { ...CAMERA_TASKS[mode] },
+            taskBrief: { ...CAMERA_TASKS[selectedTask] },
             feedbackVersion: ACQUISITION_FEEDBACK_VERSION,
             staleResultLimitMs: STALE_RESULT_MS,
             staleDisplayEvents: 0,
             mode,
             protocol:
-              mode === 'face' ? 'face-framing-v1' : 'seated-body-framing-v1',
+              selectedTask === 'neck' ? 'head-shoulder-observation-v1' : mode === 'face' ? 'face-framing-v1' : 'seated-body-framing-v1',
             algorithm: VISUAL_QUALITY_ALGORITHM,
             startedAt: new Date().toISOString(),
             endedAt: null,
@@ -357,12 +361,14 @@ export default function FaceBodyTracking({
           };
           publish();
           maximum = window.setTimeout(
-            () => halt(mode === 'body' ? 'Two-minute session limit reached' : 'Observation finished (30-second maximum)'),
-            mode === 'body' ? 120000 : 30000,
+            () => halt(selectedTask === 'body' ? 'Two-minute session limit reached' : 'Observation finished (30-second maximum)'),
+            selectedTask === 'body' ? 120000 : 30000,
           );
           scheduleFrame(0);
         } else if (data.type === 'result' && row) {
-          const measurement = measureVisualQuality(mode, data.landmarks);
+          const headAlignment = mode === 'body' ? measureHeadAlignment(data.landmarks, row.width, row.height) : null;
+          const baseMeasurement = measureVisualQuality(mode, data.landmarks);
+          const measurement = selectedTask === 'neck' ? {...baseMeasurement,usable:headAlignment!==null,reason:headAlignment!==null?'Visible head and shoulder landmarks':'Keep both ears and shoulders visible; no alignment measurement available'} : baseMeasurement;
           samples.push({
             timeMs: data.timeMs,
             inferenceMs: Number.isFinite(data.inferenceMs)
@@ -372,6 +378,7 @@ export default function FaceBodyTracking({
               ? data.presentedFrames
               : null,
             ...measurement,
+            headAlignment,
             ...(mode === 'body'
               ? {
                   msk: measureMskProjection(
@@ -416,7 +423,7 @@ export default function FaceBodyTracking({
       document.removeEventListener('visibilitychange', hide);
       halt('Observation stopped');
     };
-  }, [active, cameraOn, evidence, shutdown, video]);
+  }, [active, cameraOn, evidence, shutdown, video, selectedTask]);
 
   const liveSummary = active ? snapshots[active]?.summary : null;
   const feedback = acquisitionFeedback({active: !!active, stale, sample: latestSample, fps: liveSummary?.effectiveSampleFps});
@@ -428,14 +435,15 @@ export default function FaceBodyTracking({
     >
       <h3>Your camera task</h3>
       <div className="care-choices">
-        <Button variant={selectedTask === 'body' ? 'default' : 'outline'} disabled={!!active} onClick={() => {setSelectedTask('body'); setTaskReady(false);}}>Arm movement task</Button>
-        <Button variant={selectedTask === 'face' ? 'default' : 'outline'} disabled={!!active} onClick={() => {setSelectedTask('face'); setTaskReady(false);}}>Face setup task</Button>
+        <Button variant={selectedTask === 'body' ? 'default' : 'outline'} disabled={!!active || (!!allowedTasks && !allowedTasks.includes('body'))} onClick={() => {setSelectedTask('body'); setTaskReady(false);}}>Arm movement task</Button>
+        <Button variant={selectedTask === 'face' ? 'default' : 'outline'} disabled={!!active || (!!allowedTasks && !allowedTasks.includes('face'))} onClick={() => {setSelectedTask('face'); setTaskReady(false);}}>Face setup task</Button>
+        <Button variant={selectedTask === 'neck' ? 'default' : 'outline'} disabled={!!active || (!!allowedTasks && !allowedTasks.includes('neck'))} onClick={() => {setSelectedTask('neck');setTaskReady(false);}}>Head / shoulder observation</Button>
       </div>
       {!active && <CameraTaskBrief mode={selectedTask} ready={taskReady} onReady={setTaskReady} disabled={!!active} />}
-      {active && <p><strong>{CAMERA_TASKS[active].title}</strong> · {CAMERA_TASKS[active].purpose}</p>}
+      {active && <p><strong>{CAMERA_TASKS[selectedTask].title}</strong> · {CAMERA_TASKS[selectedTask].purpose}</p>}
 
-      <p>Seated demo: rest 5 seconds, then three gentle bend/return instruction cycles. This tests tracking, not a disease or treatment response.</p>
-      {active === 'body' && <GuidedMovement sample={latestSample} fps={liveSummary?.effectiveSampleFps ?? null} target={null} task={taskRef} stop={(reason) => stop.current(reason)} />}
+      {selectedTask === 'body' && <p>Seated demo: rest 5 seconds, then three gentle bend/return instruction cycles. This tests tracking, not a disease or treatment response.</p>}
+      {active === 'body' && selectedTask === 'body' && <GuidedMovement sample={latestSample} fps={liveSummary?.effectiveSampleFps ?? null} target={null} task={taskRef} stop={(reason) => stop.current(reason)} />}
 
       <p>Start below after opening the camera. Angles are experimental image measurements, not clinical range of motion.</p>
       <div className="care-choices care-visual-modes">
@@ -452,7 +460,7 @@ export default function FaceBodyTracking({
         >
           Check face framing
         </Button>}
-        {selectedTask === 'body' && <Button
+        {selectedTask !== 'face' && <Button
           variant="outline"
           disabled={
             !cameraOn || active !== null || !taskReady
@@ -464,7 +472,7 @@ export default function FaceBodyTracking({
             setActive('body');
           }}
         >
-          Start seated MSK tracking
+          {selectedTask === 'neck' ? 'Start head / shoulder observation' : 'Start seated MSK tracking'}
         </Button>}
         {active && (
           <Button
@@ -478,7 +486,7 @@ export default function FaceBodyTracking({
       <output className={`care-acquisition-state care-acquisition-${feedback.state}`} aria-live="polite" aria-atomic="true"><strong>{feedback.title}</strong><span>{feedback.instruction}</span></output>
       <p><output>{status}</output></p>
       {active && <p>Analysis: {liveSummary?.effectiveSampleFps?.toFixed(1) ?? 'Measuring'} samples/s · {liveSummary?.usable ?? 0} accepted / {liveSummary?.attempted ?? 0} sampled frames. This is not a health score.</p>}
-      {active && <p>{active === 'face' ? 'Look comfortably toward the camera. Keep one face in view. No expression or mouth movement is required.' : 'Stay seated. Follow the gentle bend/return cues beside the camera. Pause or stop at any time.'}</p>}
+      {active && <p>{selectedTask === 'neck' ? 'Remain comfortably still. Observation stops after 30 seconds. No stretching, food, drink or swallowing task.' : active === 'face' ? 'Look comfortably toward the camera. Keep one face in view. No expression or mouth movement is required.' : 'Stay seated. Follow the gentle bend/return cues beside the camera. Pause or stop at any time.'}</p>}
       {points.length > 0 && overlay?.current && createPortal(
         <svg
           className="care-live-overlay"
@@ -508,7 +516,8 @@ export default function FaceBodyTracking({
           ))}
         </svg>, overlay.current
       )}
-      {active === 'body' && <p className="care-live-metrics">Current projected angle · model left: {!stale && latestSample?.usable ? latestSample.msk?.left?.toFixed(0) ?? '—' : '—'} · model right: {!stale && latestSample?.usable ? latestSample.msk?.right?.toFixed(0) ?? '—' : '—'}. Degrees in the image plane; not clinical range of motion.</p>}
+      {active === 'body' && <p className="care-live-metrics">Head-to-shoulder axis tilt: {!stale && latestSample?.headAlignment != null ? latestSample.headAlignment.toFixed(1)+'°' : 'Unavailable'}. Image-plane alignment only; not swallowing safety or neck range of motion. Observation elapsed: {snapshots.body?.samples.length ? Math.max(0,((snapshots.body.samples.at(-1)!.timeMs-snapshots.body.samples[0].timeMs)/1000)).toFixed(0) : '0'} seconds.</p>}
+      {active === 'body' && selectedTask === 'body' && <p className="care-live-metrics">Current projected angle · model left: {!stale && latestSample?.usable ? latestSample.msk?.left?.toFixed(0) ?? '—' : '—'} · model right: {!stale && latestSample?.usable ? latestSample.msk?.right?.toFixed(0) ?? '—' : '—'}. Degrees in the image plane; not clinical range of motion.</p>}
       {active === 'body' && snapshots.body && <FaceBodyAnalytics evidence={snapshots.body} />}
       {(['face', 'body'] as const).map(
         (mode) =>
