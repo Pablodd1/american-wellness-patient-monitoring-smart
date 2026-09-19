@@ -40,7 +40,7 @@ The prior five-patient CPT demonstration and its 2026 rule catalog remain availa
 
 ## Test walkthrough
 
-1. Open the private hosted site and wait for “Private test record loaded.” If it fails, do not assume any save succeeded.
+1. Open the private hosted site, use “Sign in with ChatGPT” if prompted, and wait for “Private test record loaded.” If it fails, do not assume any save succeeded. Site access alone and an automated publication credential do not substitute for this authenticated user session.
 2. In Initial evaluation, use “Load fictional ataxia evaluation” or fill a fictional record manually.
 3. Confirm test consent and caregiver/supervision. Try local dictation if supported; otherwise edit typed history. Verify the transcript/history checkbox afterward.
 4. Review examination fields, diagnosis, goals and plan. Select body, face and/or head/shoulder observation. Enter a valid follow-up date.
