@@ -17,6 +17,7 @@ import './care-workspace.css';
 import { DAILY_DOMAINS, DAILY_ANSWERS, dailyNeedsReview } from '@/lib/daily-report.mjs';
 import AboutCare from './about-care';
 import ProviderVisualSummary from './provider-visual-summary';
+import MissionControl from './mission-control';
 import ClinicalExplainer from './clinical-explainer';
 import VoiceControls from './voice-controls';
 import TrainingExamples from './training-examples';
@@ -122,7 +123,7 @@ export default function CareWorkspace() {
     'patient',
   );
   const [baseline, setBaseline] = useState<Baseline | null>(null);
-  const [clinicSection, setClinicSection] = useState<'review' | 'plan' | 'tools'>('review');
+  const [clinicSection, setClinicSection] = useState<'mission' | 'review' | 'plan' | 'tools'>('mission');
   const [assigned, setAssigned] = useState(false);
   const [actor, setActor] = useState('Patient');
   const [profile, setProfile] = useState<Profile>('ataxia');
@@ -445,12 +446,15 @@ export default function CareWorkspace() {
       {view === 'website' && <AboutCare navigate={switchView} />}
       {view === 'provider' && <section className="care-clinic-heading">
         <p className="care-eyebrow">DOCTOR WORKSPACE</p>
-        <h1>Jordan Ellis <span>Demo patient</span></h1>
-        <p>{baseline ? 'Baseline reviewed' : 'Baseline needs review'} · {assigned ? plan.title : 'Plan not assigned'}</p>
+        <h1>{clinicSection === 'mission' ? 'Mission control' : 'Jordan Ellis'} <span>{clinicSection === 'mission' ? 'Clinician & billing demonstration' : 'Live demo patient'}</span></h1>
+        {clinicSection !== 'mission' && <p>{baseline ? 'Baseline reviewed' : 'Baseline needs review'} · {assigned ? plan.title : 'Plan not assigned'}</p>}
         <nav className="care-clinic-nav" aria-label="Doctor workspace sections">
-          {([['review', 'Patient review'], ['plan', 'Baseline & plan'], ['tools', 'Tools & activity']] as const).map(([id, label]) => <Button key={id} variant={clinicSection === id ? 'default' : 'outline'} aria-current={clinicSection === id ? 'page' : undefined} onClick={() => setClinicSection(id)}>{label}</Button>)}
+          {([['mission', 'Mission control'], ['review', 'Live demo review'], ['plan', 'Baseline & plan'], ['tools', 'Tools & activity']] as const).map(([id, label]) => <Button key={id} variant={clinicSection === id ? 'default' : 'outline'} aria-current={clinicSection === id ? 'page' : undefined} onClick={() => setClinicSection(id)}>{label}</Button>)}
         </nav>
       </section>}
+      <div hidden={view !== 'provider' || clinicSection !== 'mission'}>
+        <MissionControl liveCount={sessions.length} onLive={() => switchView('patient')} onReview={() => setClinicSection('review')} />
+      </div>
       <div hidden={view !== 'provider' || clinicSection !== 'plan'}>
         <div className="care-provider">
           <section className="care-pathway"><h2>Begin with the physician baseline</h2><p>Review the evaluation, confirm consent and support, then assign the follow-up plan. Home observations should answer the clinical goals set here.</p><ol><li>Physician evaluation</li><li>Baseline & goals</li><li>Assigned home tasks</li><li>Trend review</li><li>Reassessment</li></ol></section>
@@ -956,7 +960,7 @@ export default function CareWorkspace() {
           </p>
         </main>
       ) : (
-        <main className="care-provider">
+        <main className="care-provider" hidden={clinicSection === 'mission'}>
           <div hidden={clinicSection !== 'review'}>
           <div className="care-greeting">
             <p>PATIENT REVIEW</p>
