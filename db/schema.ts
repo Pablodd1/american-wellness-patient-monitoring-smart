@@ -1,7 +1,15 @@
-import { sqliteTable, text, integer } from 'drizzle-orm/sqlite-core';
+import { sqliteTable, text, integer, primaryKey } from 'drizzle-orm/sqlite-core';
 export const testCases=sqliteTable('test_cases',{
  ownerId:text('owner_id').primaryKey(),
  record:text('record').notNull(),
  revision:integer('revision').notNull(),
  updatedAt:text('updated_at').notNull(),
 });
+
+export const testPatientCases=sqliteTable('test_patient_cases',{
+ ownerId:text('owner_id').notNull(),
+ patientId:text('patient_id').notNull(),
+ record:text('record').notNull(),
+ revision:integer('revision').notNull(),
+ updatedAt:text('updated_at').notNull(),
+},table=>[primaryKey({columns:[table.ownerId,table.patientId]})]);

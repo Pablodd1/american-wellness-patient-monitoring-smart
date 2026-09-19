@@ -20,6 +20,7 @@ import ProviderVisualSummary from './provider-visual-summary';
 import MissionControl from './mission-control';
 import InitialEvaluation from './initial-evaluation';
 import ConnectedCase from './connected-case';
+import {DEMO_PATIENTS} from '@/lib/clinical-intake.mjs';
 import {useTestCase} from './use-test-case';
 import ClinicalExplainer from './clinical-explainer';
 import VoiceControls from './voice-controls';
@@ -245,11 +246,21 @@ export default function CareWorkspace() {
       const measurements=[];
       if(r.sara!=='')measurements.push({name:'SARA',value:Number(r.sara),unit:'score',method:'Clinician entered',quality:'accepted'});
       if(r.tug!=='')measurements.push({name:'TUG',value:Number(r.tug),unit:'seconds',method:'Clinician timed',quality:'accepted'});
-      const evaluation={schemaVersion:1,synthetic:true,evaluationId:r.approved.digest,patientId:'demo-jordan',evaluatedAt:r.approved.at,source:'Reviewed connected test evaluation',profile:'ataxia',protocolVersion:'clinician-selected-test-plan-v1',setup:r.instructions,measurements};
+      const evaluation={schemaVersion:1,synthetic:true,evaluationId:r.approved.digest,patientId:r.patientId,evaluatedAt:r.approved.at,source:'Reviewed connected test evaluation',profile:'ataxia',protocolVersion:'clinician-selected-test-plan-v1',setup:r.instructions,measurements};
       setBaseline({evaluation,approvedAt:r.approved.at,reviewer:r.approved.reviewer,sourceText:r.note});setProfile('ataxia');setAssigned(true);setScheduledSession(r.followupDate);setObservationPanel('face-body');
-    }else if(testCase.revision>0){setAssigned(false);setBaseline(null);}
+    }else{setAssigned(false);setBaseline(null);}
   }, [testCase.record, testCase.revision]);
   /* oxlint-enable react/react-compiler */
+  async function selectDemoPatient(patientId:string){
+    if(testCase.busy || pendingCloud || (step>0&&step<4))return;
+    stopMedia();
+    if(!await testCase.load(patientId))return;
+    setSessions([]);setEvents([]);setDualReviews({});setSelected(null);
+    setDailyReport({});setSymptom('');setReady(false);setHeld(false);setNote('');
+    setNextSession('');setScheduledSession('');setNotice('');setStep(0);
+    setActor('Patient');setClinicSection('intake');setView('provider');
+    handEvidence.current=null;visualEvidence.current=[];visionReadiness.current=null;planVersionAtStart.current=null;
+  }
   async function syncPending(payload:Record<string,unknown>){
     setPendingCloud(payload);if(await testCase.command('session',{session:payload}))setPendingCloud(null);
   }
@@ -478,16 +489,16 @@ export default function CareWorkspace() {
           {([['intake', 'Initial evaluation'], ['mission', 'Mission control'], ['billing', 'Billing handoff'], ['review', 'Live demo review'], ['plan', 'Legacy JSON import'], ['tools', 'Tools & activity']] as const).map(([id, label]) => <Button key={id} variant={clinicSection === id ? 'default' : 'outline'} aria-current={clinicSection === id ? 'page' : undefined} onClick={() => setClinicSection(id)}>{label}</Button>)}
         </nav>
       </section>}
-      <section className="care-card ce-storage"><strong>Private connected test record</strong><output className="care-notice">{testCase.status}</output><Button variant="outline" disabled={testCase.busy || step===3} onClick={()=>void testCase.load()}>Reload saved test record</Button>{!testCase.connected&&<p>Sign in through the private hosted site to save a fictional record. Production patient/doctor logins are not configured.</p>}{pendingCloud&&<Button disabled={testCase.busy} onClick={()=>void syncPending(pendingCloud)}>Retry saving assessment summary</Button>}</section>
-      <div hidden={view !== 'provider' || clinicSection !== 'intake'}><InitialEvaluation key={testCase.revision} record={testCase.record} busy={testCase.busy} connected={testCase.connected} active={view==='provider'&&clinicSection==='intake'} save={testCase.command} onPatient={()=>{setStep(0);switchView('patient');}}/></div>
-      <div hidden={view !== 'provider' || !['mission','billing'].includes(clinicSection)} className="care-provider"><ConnectedCase record={testCase.record} busy={testCase.busy} command={testCase.command} onEvaluation={()=>setClinicSection('intake')}/></div>
+      <section className="care-card ce-storage"><strong>Demonstration patients · fictional records only</strong><label>Choose a saved workflow<select aria-label="Demonstration patient" value={testCase.record.patientId} disabled={testCase.busy || !!pendingCloud || (step>0&&step<4)} onChange={e=>void selectDemoPatient(e.target.value)}>{DEMO_PATIENTS.map(p=><option key={p.id} value={p.id}>{p.name} — {p.scenario}</option>)}<option value="demo-jordan">Jordan Ellis — existing test record</option></select></label><p>Save your evaluation before switching. Each patient keeps a separate plan, saved assessments, clinician reviews and billing-review packet. Finish the current check-in before changing patients.</p><output className="care-notice">{testCase.status}</output><Button variant="outline" disabled={testCase.busy || !!pendingCloud || (step>0&&step<4)} onClick={()=>void testCase.load(testCase.record.patientId)}>Reload saved test record</Button>{!testCase.connected&&<p>Sign in through the private hosted site to save a fictional record. Production patient/doctor logins are not configured.</p>}{pendingCloud&&<Button disabled={testCase.busy} onClick={()=>void syncPending(pendingCloud)}>Retry saving assessment summary</Button>}</section>
+      <div hidden={view !== 'provider' || clinicSection !== 'intake'}><InitialEvaluation key={`${testCase.record.patientId}:${testCase.revision}`} record={testCase.record} busy={testCase.busy} connected={testCase.connected} active={view==='provider'&&clinicSection==='intake'} save={testCase.command} onPatient={()=>{setStep(0);switchView('patient');}}/></div>
+      <div hidden={view !== 'provider' || !['mission','billing'].includes(clinicSection)} className="care-provider"><ConnectedCase key={testCase.record.patientId} record={testCase.record} busy={testCase.busy} command={testCase.command} onEvaluation={()=>setClinicSection('intake')}/></div>
       <div hidden={view !== 'provider' || clinicSection !== 'mission'}>
         <MissionControl liveCount={sessions.length} onLive={() => switchView('patient')} onReview={() => setClinicSection('review')} />
       </div>
       <div hidden={view !== 'provider' || clinicSection !== 'plan'}>
         <div className="care-provider">
           <section className="care-pathway"><h2>Begin with the physician baseline</h2><p>Review the evaluation, confirm consent and support, then assign the follow-up plan. Home observations should answer the clinical goals set here.</p><ol><li>Physician evaluation</li><li>Baseline & goals</li><li>Assigned home tasks</li><li>Trend review</li><li>Reassessment</li></ol></section>
-          <fieldset disabled={testCase.revision>0}><ClinicIntake
+          <fieldset disabled={testCase.revision>0 || testCase.record.patientId!=='demo-jordan'}><ClinicIntake
             baseline={baseline}
             setBaseline={setBaseline}
             assigned={assigned}
@@ -536,7 +547,7 @@ export default function CareWorkspace() {
                       ),
                   ),
                   exportedAt: new Date().toISOString(),
-                  patientId: 'demo-jordan',
+                  patientId: testCase.record.patientId,
                   baseline,
                   assignedPlan: assigned ? `${profile}-v1` : null,
                   sessions,
@@ -694,7 +705,7 @@ export default function CareWorkspace() {
                       Load a synthetic coordination plan to test this patient
                       experience without entering clinic information.
                     </p>
-                    <Button variant="outline" disabled={testCase.revision>0} onClick={loadPatientTestCase}>
+                    <Button variant="outline" disabled={testCase.revision>0 || testCase.record.patientId!=='demo-jordan'} onClick={loadPatientTestCase}>
                       Load synthetic test plan
                     </Button>
                     <Button
@@ -1000,7 +1011,7 @@ export default function CareWorkspace() {
             <p>PATIENT REVIEW</p>
             <h2>What needs your attention?</h2>
             <span>
-              Jordan Ellis · Synthetic patient · Review before interpretation
+              {testCase.record.alias} · Synthetic patient · Review before interpretation
             </span>
           </div>
           <div className="care-stats">

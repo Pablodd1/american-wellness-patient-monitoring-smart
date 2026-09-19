@@ -59,3 +59,12 @@ The local root route returned HTTP 200. A forged authenticated-user header sent 
 Browser automation failed before tab access because the browser request-header policy service was unavailable. Therefore live visual, microphone, mobile-layout and physical-camera testing were not verified by the agent. Build and automated results are reported in the final handoff; they are not clinical accuracy evidence.
 
 Production work remains: approved clinical hosting/BAAs, separate patient/caregiver/clinician/biller authorization, persistent institutional audit/retention/backups, secure clinician signatures, device qualification and clinical validation, EHR/insurance/clearinghouse integrations, approved transcription and medical-note model evaluation, notification delivery/opt-out, locality-specific coding and real end-to-end acceptance testing. This release is a connected private test workflow, not a deployed clinical service.
+
+
+## Three retained demonstration workflows
+
+The patient selector now offers Morgan Reed (improving storyline), Avery Brooks (unchanged), and Cameron Lee (worsening). Jordan Ellis remains available to preserve the existing test record. Each named demonstration has its own server-saved registration/evaluation, approved plan history, camera-summary assessments, clinician dispositions, and internal billing-review packet under the signed-in owner.
+
+Select a patient, load the fictional evaluation, review and confirm the test consent/supervision/history, save or approve, open the patient check-in, complete the seated session, then review its results in the provider workspace and prepare the internal billing packet. Save edits before switching; switching is blocked during an active check-in or pending upload. Fixture storyline labels are not live outcome determinations. Existing five fictional Mission Control chart scenarios remain separate and unchanged.
+
+Existing Jordan records are read from the original table until the next save migrates that record into the new owner-and-patient table. No old data or migration was removed. Tests exercise all three complete server workflows, owner/patient isolation, wrong-plan rejection, and legacy-record preservation. Real clinical consent, diagnosis, billing qualification and claims submission remain outside this demonstration.

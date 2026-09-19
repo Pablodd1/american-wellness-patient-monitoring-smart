@@ -3,17 +3,18 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
 import {createCaseHandlers} from '../lib/test-case-api.mjs';
-import {exampleIntake} from '../lib/clinical-intake.mjs';
+import {DEMO_PATIENTS,exampleIntake} from '../lib/clinical-intake.mjs';
 function setup(){
  const sqlite=new DatabaseSync(':memory:');sqlite.exec(readFileSync(new URL('../drizzle/0000_noisy_barracuda.sql',import.meta.url),'utf8'));
+ sqlite.exec(readFileSync(new URL('../drizzle/0001_boring_kitty_pryde.sql',import.meta.url),'utf8'));
  const database={prepare(sql){return {bind(...values){return {async first(){return sqlite.prepare(sql).get(...values)??null;}};}};}};
  // This fixture simulates dispatcher identity only inside the handler tests. Production has no bypass.
  const h=createCaseHandlers(()=>database,r=>r.headers.get('test-owner'));
- async function call(method='GET',body=null,owner='owner-a',origin='https://test.local'){
+ async function call(method='GET',body=null,owner='owner-a',origin='https://test.local',patientId='demo-jordan'){
   const headers={};if(owner)headers['test-owner']=owner;if(method==='POST'){headers.origin=origin;headers['content-type']='application/json';}
-  const response=await h[method](new Request('https://test.local/api/test-case',{method,headers,...(body?{body:JSON.stringify(body)}:{})}));return {status:response.status,data:await response.json()};
+  const response=await h[method](new Request('https://test.local/api/test-case?patientId='+encodeURIComponent(patientId),{method,headers,...(body?{body:JSON.stringify(body)}:{})}));return {status:response.status,data:await response.json()};
  }
- return {call,close:()=>sqlite.close()};
+ return {call,sqlite,close:()=>sqlite.close()};
 }
 function valid(){const p=exampleIntake();p.consent=true;p.caregiverVerified=true;p.transcriptReviewed=true;return p;}
 test('API enforces identity, same-origin writes, validation and owner isolation',async()=>{
@@ -51,5 +52,40 @@ test('a safety hold blocks subsequent assessment submission until a clinician di
  assert.equal((await t.call('POST',{action:'session',revision:2,session:{...session,id:'second'}})).status,422);
  assert.equal((await t.call('POST',{action:'review',revision:2,sessionId:'held-session',disposition:'Hold for clinician reassessment'})).status,200);
  assert.equal((await t.call('POST',{action:'session',revision:3,session:{...session,id:'second'}})).status,422);
+ }finally{t.close();}
+});
+
+test('three demonstration workflows persist independently and reject crossed patient evidence',async()=>{
+ const t=setup();try{
+ const plans={};
+ for(const patient of DEMO_PATIENTS){
+  const draft=exampleIntake(patient.id);draft.consent=true;draft.caregiverVerified=true;draft.transcriptReviewed=true;
+  let r=await t.call('POST',{patientId:patient.id,action:'approve',revision:0,record:draft});
+  assert.equal(r.status,200);plans[patient.id]=r.data.record.approved.digest;
+  const session={id:'same-session-id-is-scoped',planVersion:plans[patient.id],actor:'Caregiver',symptom:patient.scenario==='Worsening'?'Something feels worse':'About the same',dailyReport:{},cameraSummary:'Fictional test evidence only'};
+  r=await t.call('POST',{patientId:patient.id,action:'session',revision:1,session});assert.equal(r.status,200);
+  r=await t.call('POST',{patientId:patient.id,action:'review',revision:2,sessionId:session.id,disposition:patient.scenario==='Worsening'?'Hold for clinician reassessment':'Continue approved plan'});assert.equal(r.status,200);
+  r=await t.call('POST',{patientId:patient.id,action:'handoff',revision:3});assert.equal(r.status,200);assert.equal(r.data.record.handoff.claimEnabled,false);
+ }
+ for(const patient of DEMO_PATIENTS){
+  const r=await t.call('GET',null,'owner-a','https://test.local',patient.id);
+  assert.equal(r.data.revision,4);assert.equal(r.data.record.patientId,patient.id);assert.equal(r.data.record.sessions.length,1);
+  assert.equal(r.data.record.sessions[0].planVersion,plans[patient.id]);
+  assert.equal((await t.call('GET',null,'owner-b','https://test.local',patient.id)).data.revision,0);
+ }
+ assert.equal((await t.call('POST',{patientId:'demo-morgan',action:'save',revision:4,record:exampleIntake('demo-avery')})).status,400);
+ assert.equal((await t.call('POST',{patientId:'demo-morgan',action:'session',revision:4,session:{id:'wrong-plan',planVersion:plans['demo-avery']}})).status,400);
+ assert.equal((await t.call('GET')).data.revision,0);
+ assert.equal((await t.call('GET',null,'owner-a','https://test.local','unknown')).status,400);
+ }finally{t.close();}
+});
+test('existing Jordan record survives migration and subsequent edits without changing other demos',async()=>{
+ const t=setup();try{
+ const draft=valid();draft.goals='Previously saved goal';
+ t.sqlite.prepare('INSERT INTO test_cases VALUES (?,?,?,?)').run('owner-a',JSON.stringify(draft),7,new Date().toISOString());
+ assert.equal((await t.call('GET')).data.record.goals,'Previously saved goal');
+ assert.equal((await t.call('POST',{action:'save',revision:7,record:draft})).data.revision,8);
+ assert.equal((await t.call('GET')).data.revision,8);
+ assert.equal((await t.call('GET',null,'owner-a','https://test.local','demo-morgan')).data.revision,0);
  }finally{t.close();}
 });

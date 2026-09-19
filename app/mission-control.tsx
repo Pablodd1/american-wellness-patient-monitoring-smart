@@ -312,14 +312,14 @@ export default function MissionControl({
             <Video size={23} />
             <h3>Live camera demonstration</h3>
             <p>
-              Jordan Ellis is a separate test identity. Camera evidence stays
+              The patient selected above has a separate saved workflow. Camera evidence stays
               separate from these five fixture histories.
             </p>
             <Button variant="outline" onClick={onLive}>
               Open patient assessment
             </Button>
             <Button variant="ghost" onClick={onReview}>
-              Review Jordan’s results
+              Review current patient results
             </Button>
           </div>
         </aside>
