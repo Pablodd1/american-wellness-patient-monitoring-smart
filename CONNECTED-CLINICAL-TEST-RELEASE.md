@@ -68,3 +68,14 @@ The patient selector now offers Morgan Reed (improving storyline), Avery Brooks 
 Select a patient, load the fictional evaluation, review and confirm the test consent/supervision/history, save or approve, open the patient check-in, complete the seated session, then review its results in the provider workspace and prepare the internal billing packet. Save edits before switching; switching is blocked during an active check-in or pending upload. Fixture storyline labels are not live outcome determinations. Existing five fictional Mission Control chart scenarios remain separate and unchanged.
 
 Existing Jordan records are read from the original table until the next save migrates that record into the new owner-and-patient table. No old data or migration was removed. Tests exercise all three complete server workflows, owner/patient isolation, wrong-plan rejection, and legacy-record preservation. Real clinical consent, diagnosis, billing qualification and claims submission remain outside this demonstration.
+
+
+## Evaluation medical-scribe dictation
+
+Doctor evaluation now includes a guided on-device English dictation panel with start/stop, elapsed listening timer, live interim words, finalized editable passage, manually chosen speaker and note-section destination. Finalized passages are appended to the encounter transcript with source/time/speaker labels. A separately reviewed passage can be appended to an allowed evaluation field. No automatic speaker identification, diagnosis, medication extraction or treatment selection occurs.
+
+The clinician can assemble a draft note from structured evaluation fields plus the verbatim reviewed encounter transcript. Transcript review is required for this action; note review and existing plan approval remain separate. Edits invalidate approval. The transcript and note persist using the existing patient-specific test-record API. Interim words are not saved. Audio is not recorded or uploaded. No external transcription vendor is configured.
+
+Microphone availability depends on browser support for SpeechRecognition.processLocally and an installed English language pack. Unsupported browsers fail visibly and retain typed input; cloud fallback is disabled. Microphone capture stops on workspace changes, tab hiding, saving/unmounting, and errors. Ordinary stop requests final recognition before closing. The displayed duration is listening duration, never billable practitioner time.
+
+API behavior verified against MDN: https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition/processLocally and https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition/install_static . This experimental browser facility is not a validated medical transcription model. Real encounters remain gated on approved clinical access, vendor/hosting arrangements and operational validation.
