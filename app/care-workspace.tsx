@@ -414,7 +414,7 @@ export default function CareWorkspace() {
       usability: null,
     };
     if(planVersionAtStart.current && testCase.record.consent){
-      const cameraSummary=row.visualEvidence.map(v=>`${v.taskBrief?.title||v.mode}: ${v.summary.usable}/${v.summary.attempted} usable frames. Last projected elbow angles: ${v.samples.at(-1)?.msk?.left??'unavailable'} / ${v.samples.at(-1)?.msk?.right??'unavailable'}. Last head/shoulder axis tilt: ${v.samples.at(-1)?.headAlignment??'unavailable'} degrees. ${v.endReason}. Algorithm ${v.algorithm}; model ${v.model}; started ${v.startedAt}; ended ${v.endedAt}.`).join('\n');
+      const cameraSummary=row.visualEvidence.map(v=>`${v.taskBrief?.title||v.mode}: ${v.summary.usable}/${v.summary.attempted} usable frames. Last projected elbow angles: ${v.samples.at(-1)?.msk?.left??'unavailable'} / ${v.samples.at(-1)?.msk?.right??'unavailable'}. Last head/shoulder axis tilt: ${v.samples.at(-1)?.headAlignment??'unavailable'} degrees. ${v.endReason}. Algorithm ${v.algorithm}; model ${v.model}; SHA-256 ${v.sha256}; runtime ${v.runtime}; pixel guard ${v.pixelGuard??'not recorded'}; projection ${v.mskAlgorithm??'not applicable'}; protocol ${v.protocol}; input ${v.width}x${v.height}, proportionally resized to ${v.inferenceMaxDimension??'original'}px; coordinates normalized, uncalibrated; scheduler ${v.frameScheduler}; started ${v.startedAt}; ended ${v.endedAt}.`).join('\n');
       void syncPending({id:crypto.randomUUID(),planVersion:planVersionAtStart.current,actor,symptom:row.symptom,dailyReport:row.dailyReport,stopped,durationSeconds:row.durationSeconds,cameraSummary:cameraSummary||'No camera measurements captured; missing evidence is not normal.'});
     }
     startedAt.current = null;

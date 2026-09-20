@@ -1,3 +1,4 @@
+import { inspectFramePixels, FRAME_QUALITY_VERSION } from './frame-quality.mjs';
 // Same-origin face/body landmark worker. It only returns landmarks for local
 // deterministic acquisition-quality checks; no image leaves the browser.
 import {
@@ -12,6 +13,8 @@ const pinned = {
 };
 let detector = null;
 let mode = null;
+const pixelCanvas = new OffscreenCanvas(32, 32);
+const pixelContext = pixelCanvas.getContext('2d', {willReadFrequently:true});
 
 self.onmessage = async ({ data: message }) => {
   try {
@@ -58,10 +61,12 @@ self.onmessage = async ({ data: message }) => {
               minTrackingConfidence: 0.7,
               outputSegmentationMasks: false,
             });
-      self.postMessage({ type: 'ready', asset, runtime: manifest.runtime });
+      self.postMessage({ type: 'ready', asset, runtime: manifest.runtime, pixelGuard: FRAME_QUALITY_VERSION });
     } else if (message.type === 'frame' && detector && mode) {
       const inferenceStartedAt = performance.now();
-      const result = detector.detectForVideo(message.bitmap, message.timeMs);
+      pixelContext.drawImage(message.bitmap, 0, 0, 32, 32);
+      const inputQuality = inspectFramePixels(pixelContext.getImageData(0, 0, 32, 32).data);
+      const result = inputQuality.usable ? detector.detectForVideo(message.bitmap, message.timeMs) : null;
       const inferenceMs = performance.now() - inferenceStartedAt;
       self.postMessage({
         type: 'result',
@@ -69,7 +74,8 @@ self.onmessage = async ({ data: message }) => {
         timeMs: message.timeMs,
         presentedFrames: message.presentedFrames ?? null,
         inferenceMs,
-        landmarks: mode === 'face' ? result.faceLandmarks : result.landmarks,
+        inputQuality,
+        landmarks: result ? (mode === 'face' ? result.faceLandmarks : result.landmarks) : [],
       });
     }
   } catch (error) {

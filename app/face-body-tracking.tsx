@@ -70,6 +70,7 @@ export type FaceBodyEvidence = {
   guidedTask?: { protocol: string; elapsedMs: number; completed: boolean };
   mskAlgorithm?: string;
   feedbackVersion?: string;
+  pixelGuard?: string;
   staleResultLimitMs?: number;
   staleDisplayEvents?: number;
 };
@@ -341,6 +342,7 @@ export default function FaceBodyTracking({
             endedAt: null,
             model: data.asset.model,
             runtime: data.runtime,
+            pixelGuard: data.pixelGuard,
             sha256: data.asset.sha256,
             width: element.videoWidth,
             height: element.videoHeight,
@@ -368,7 +370,8 @@ export default function FaceBodyTracking({
         } else if (data.type === 'result' && row) {
           const headAlignment = mode === 'body' ? measureHeadAlignment(data.landmarks, row.width, row.height) : null;
           const baseMeasurement = measureVisualQuality(mode, data.landmarks);
-          const measurement = selectedTask === 'neck' ? {...baseMeasurement,usable:headAlignment!==null,reason:headAlignment!==null?'Visible head and shoulder landmarks':'Keep both ears and shoulders visible; no alignment measurement available'} : baseMeasurement;
+          const taskMeasurement = selectedTask === 'neck' ? {...baseMeasurement,usable:headAlignment!==null,reason:headAlignment!==null?'Visible head and shoulder landmarks':'Keep both ears and shoulders visible; no alignment measurement available'} : baseMeasurement;
+          const measurement = data.inputQuality?.usable === false ? {...baseMeasurement, usable:false, reason:data.inputQuality.reason} : taskMeasurement;
           samples.push({
             timeMs: data.timeMs,
             inferenceMs: Number.isFinite(data.inferenceMs)
@@ -378,7 +381,7 @@ export default function FaceBodyTracking({
               ? data.presentedFrames
               : null,
             ...measurement,
-            headAlignment,
+            headAlignment: measurement.usable ? headAlignment : null,
             ...(mode === 'body'
               ? {
                   msk: measureMskProjection(
@@ -644,7 +647,7 @@ export function FaceBodyAnalytics({
       <details>
         <summary>Observation provenance</summary>
         <p>
-          {item.model} · {item.runtime} · {item.algorithm} · {item.protocol}
+          {item.model} · {item.runtime} · {item.algorithm} · {item.protocol} · {item.pixelGuard ?? 'Pixel guard not recorded'}
         </p>
         <p>
           {item.cameraLabel}; {item.facingMode ?? 'unknown facing mode'};{' '}
