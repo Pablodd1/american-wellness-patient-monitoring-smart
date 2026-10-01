@@ -1,7 +1,7 @@
 import {pathToFileURL} from 'node:url';
 import {writeFile, mkdir} from 'node:fs/promises';
 export const ROUTES = [
- {path:'/',kind:'page'}, {path:'/testing',kind:'page'},
+ {path:'/api/health',kind:'health'}, {path:'/',kind:'page'}, {path:'/testing',kind:'page'},
  {path:'/api/test-case',kind:'auth-guard'}, {path:'/vision/manifest.json',kind:'asset'},
  ...['/categories','/products','/contact','/sitemap.xml','/robots.txt'].map(path=>({path,kind:'not-configured'})),
 ];
@@ -18,7 +18,9 @@ export async function probe(base,route,fetcher=fetch) {
   const r=await fetcher(new URL(route.path,base),{redirect:'manual',signal:AbortSignal.timeout(10000)});
   // Never record or send response bodies, cookies, identity or query strings.
   let login=false, valid=true;
-  if(r.status===200 && route.kind==='page') {
+  if(r.status===200 && route.kind==='health') {
+   const body=await r.json();valid=body.schemaVersion===1&&body.status==='ok'&&body.checks?.api==='ok'&&body.checks?.database==='ok';
+  } else if(r.status===200 && route.kind==='page') {
    const reader=r.body?.getReader();let text='';let bytes=0;
    if(reader)try {while(bytes<131072){const part=await reader.read();if(part.done)break;bytes+=part.value.length;text+=new TextDecoder().decode(part.value);}}finally{await reader.cancel();}
    login=/Sign in to your connected test record|Sign in with ChatGPT|auth\.openai\.com/i.test(text);

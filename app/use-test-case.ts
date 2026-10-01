@@ -1,5 +1,6 @@
 'use client';
 import {useEffect,useState} from 'react';
+import {reportTechnical} from './technical-telemetry';
 import {emptyIntake} from '@/lib/clinical-intake.mjs';
 export type Intake=ReturnType<typeof emptyIntake>;
 export function useTestCase(){
@@ -8,6 +9,6 @@ export function useTestCase(){
  // Fetch the external account record once; state changes occur after the response.
  // oxlint-disable-next-line react/react-compiler
  useEffect(()=>{void load();},[]);
- async function command(action:string,payload:Record<string,unknown>={}){setBusy(true);if(payload.record){const draft=payload.record as Intake;payload={...payload,record:{...draft,planHistory:[],sessions:[],approved:null,handoff:null}};}try{const response=await fetch('/api/test-case',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...payload,revision,action,patientId:record.patientId})});const data=await response.json() as {record:Intake;revision:number;error?:string};if(!response.ok)throw Error(data.error);setRecord(data.record);setRevision(data.revision);setConnected(true);setStatus(`Saved to private test storage · revision ${data.revision}.`);return true;}catch(e){setStatus(e instanceof Error?e.message:'Save failed. Your draft remains on screen.');return false;}finally{setBusy(false);}}
+ async function command(action:string,payload:Record<string,unknown>={}){setBusy(true);if(payload.record){const draft=payload.record as Intake;payload={...payload,record:{...draft,planHistory:[],sessions:[],approved:null,handoff:null}};}try{const response=await fetch('/api/test-case',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...payload,revision,action,patientId:record.patientId})});const data=await response.json() as {record:Intake;revision:number;error?:string};if(!response.ok)throw Error(data.error);setRecord(data.record);setRevision(data.revision);setConnected(true);reportTechnical('assessment_save_failed','resolved');setStatus(`Saved to private test storage · revision ${data.revision}.`);return true;}catch(e){reportTechnical('assessment_save_failed','open');setStatus(e instanceof Error?e.message:'Save failed. Your draft remains on screen.');return false;}finally{setBusy(false);}}
  return {record,revision,status,busy,connected,load,command};
 }

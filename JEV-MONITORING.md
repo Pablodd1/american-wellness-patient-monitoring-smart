@@ -36,3 +36,13 @@ Exit 0: configured required HTTP checks passed. Exit 1: route/notification/execu
 Dependency audit against registry.npmjs.org: 11 advisories (2 high, 9 moderate) in existing toolchain dependencies. The configured npm mirror lacks an audit endpoint; the official registry was used explicitly. No blind audit-fix or breaking downgrade was applied. Security-clean acceptance remains unmet.
 
 Vendored skill text received whitespace-only normalization for the pre-commit diff gate; lockfile hashes identify the upstream source, not the locally normalized bytes.
+
+## Technical operations panel — October 1, 2026
+
+Provider workspace > System health now checks the authenticated API/database and displays account-scoped technical incidents. Camera permission/start failures, unusable/stale tracking and failed assessment writes report only allowlisted codes. Recovery resolves the matching incident; duplicate reports within 60 seconds do not increase the count. The panel provides separate simulation controls for failure and recovery. It does not send notifications or provide production staff authorization.
+
+GET /api/health verifies the incident table is reachable. GET/POST /api/system-events require platform identity; writes also require same origin, JSON and a strict payload allowlist. Incident rows are filtered to seven days and older rows removed on the next write. No patient identifiers, recordings, measurements or transcripts are accepted. These aggregates are not an immutable clinical audit trail.
+
+The HTTP monitor now checks the health response contract. The private platform authentication boundary still blocks unauthenticated GitHub checks; this endpoint does not bypass authentication. A supported authenticated monitoring identity remains necessary for external coverage.
+
+Verification: lint, TypeScript, 85 local tests and production build passed. Five local tests belong to existing uncommitted Tenovi work, excluded from this change. New tests cover identity/origin validation, extra-field rejection, duplicate suppression, recovery, account/simulation isolation, retention and database failure. Existing build advisories remain.

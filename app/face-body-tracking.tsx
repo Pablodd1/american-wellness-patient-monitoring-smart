@@ -1,4 +1,5 @@
 'use client';
+import {reportTechnical} from './technical-telemetry';
 
 import {
   useEffect,
@@ -399,6 +400,7 @@ export default function FaceBodyTracking({
           clearTimeout(freshness);
           freshness = window.setTimeout(() => {
             if (cancelled) return;
+            reportTechnical('tracking_unavailable','open');
             setStale(true);
             setPoints([]);
             if (row) row.staleDisplayEvents = (row.staleDisplayEvents ?? 0) + 1;
@@ -411,6 +413,7 @@ export default function FaceBodyTracking({
                 : detected
               : [],
           );
+          reportTechnical('tracking_unavailable',measurement.usable?'resolved':'open');
           setStatus(measurement.reason);
           publish();
           if (samples.length >= 3600)

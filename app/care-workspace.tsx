@@ -18,6 +18,8 @@ import { DAILY_DOMAINS, DAILY_ANSWERS, dailyNeedsReview } from '@/lib/daily-repo
 import AboutCare from './about-care';
 import ProviderVisualSummary from './provider-visual-summary';
 import MissionControl from './mission-control';
+import SystemHealth from './system-health';
+import {reportTechnical} from './technical-telemetry';
 import CognitiveAssessments from './cognitive-assessments';
 import InitialEvaluation from './initial-evaluation';
 import ConnectedCase from './connected-case';
@@ -131,7 +133,7 @@ export default function CareWorkspace() {
     'provider',
   );
   const [baseline, setBaseline] = useState<Baseline | null>(null);
-  const [clinicSection, setClinicSection] = useState<'intake' | 'billing' | 'mission' | 'review' | 'plan' | 'tools' | 'cognition'>('intake');
+  const [clinicSection, setClinicSection] = useState<'intake' | 'billing' | 'mission' | 'review' | 'plan' | 'tools' | 'cognition' | 'system'>('intake');
   const [assigned, setAssigned] = useState(false);
   const [actor, setActor] = useState('Patient');
   const [profile, setProfile] = useState<Profile>('ataxia');
@@ -327,6 +329,8 @@ export default function CareWorkspace() {
           await video.current.play();
         }
         if (ticket !== generation.current) return;
+        reportTechnical('camera_permission_denied','resolved');
+        reportTechnical('camera_unavailable','resolved');
         const s = media.getVideoTracks()[0].getSettings();
         setCamera(
           `On · ${s.width ?? '?'} × ${s.height ?? '?'} · ${Math.round(s.frameRate ?? 0)} fps`,
@@ -363,7 +367,8 @@ export default function CareWorkspace() {
         setMicrophone('On · local sound level');
       }
       log('Device preview', `${kind} enabled locally; no recording or upload.`);
-    } catch {
+    } catch (error) {
+      if (kind === 'camera') reportTechnical(error instanceof DOMException && error.name === 'NotAllowedError' ? 'camera_permission_denied' : 'camera_unavailable','open');
       if (ticket !== generation.current) return;
       stopMedia();
       setNotice(
@@ -487,10 +492,11 @@ export default function CareWorkspace() {
         <h1>{clinicSection === 'intake' ? 'Initial evaluation' : clinicSection === 'mission' ? 'Mission control' : testCase.record.alias} <span>{clinicSection === 'mission' ? 'Clinician & billing demonstration' : 'Live demo patient'}</span></h1>
         {clinicSection !== 'mission' && <p>{baseline ? 'Baseline reviewed' : 'Baseline needs review'} · {assigned ? plan.title : 'Plan not assigned'}</p>}
         <nav className="care-clinic-nav" aria-label="Doctor workspace sections">
-          {([['intake', 'Initial evaluation'], ['mission', 'Mission control'], ['cognition', 'Cognitive assessments'], ['billing', 'Billing handoff'], ['review', 'Live demo review'], ['plan', 'Legacy JSON import'], ['tools', 'Tools & activity']] as const).map(([id, label]) => <Button key={id} variant={clinicSection === id ? 'default' : 'outline'} aria-current={clinicSection === id ? 'page' : undefined} onClick={() => setClinicSection(id)}>{label}</Button>)}
+          {([['intake', 'Initial evaluation'], ['mission', 'Mission control'], ['cognition', 'Cognitive assessments'], ['billing', 'Billing handoff'], ['review', 'Live demo review'], ['plan', 'Legacy JSON import'], ['tools', 'Tools & activity'], ['system', 'System health']] as const).map(([id, label]) => <Button key={id} variant={clinicSection === id ? 'default' : 'outline'} aria-current={clinicSection === id ? 'page' : undefined} onClick={() => setClinicSection(id)}>{label}</Button>)}
         </nav>
       </section>}
       <section className="care-card ce-storage"><strong>Demonstration patients · fictional records only</strong><label>Choose a saved workflow<select aria-label="Demonstration patient" value={testCase.record.patientId} disabled={testCase.busy || !!pendingCloud || (step>0&&step<4)} onChange={e=>void selectDemoPatient(e.target.value)}>{DEMO_PATIENTS.map(p=><option key={p.id} value={p.id}>{p.name} — {p.scenario}</option>)}<option value="demo-jordan">Jordan Ellis — existing test record</option></select></label><p>Save your evaluation before switching. Each patient keeps a separate plan, saved assessments, clinician reviews and billing-review packet. Finish the current check-in before changing patients.</p><output className="care-notice">{testCase.status}</output><Button variant="outline" disabled={testCase.busy || !!pendingCloud || (step>0&&step<4)} onClick={()=>void testCase.load(testCase.record.patientId)}>Reload saved test record</Button>{!testCase.connected&&<p>Sign in through the private hosted site to save a fictional record. Production patient/doctor logins are not configured.</p>}{pendingCloud&&<Button disabled={testCase.busy} onClick={()=>void syncPending(pendingCloud)}>Retry saving assessment summary</Button>}</section>
+      {view === 'provider' && clinicSection === 'system' && <SystemHealth />}
       {view === 'provider' && clinicSection === 'cognition' && <CognitiveAssessments key={testCase.record.patientId} patientId={testCase.record.patientId} alias={testCase.record.alias} />}
       <div hidden={view !== 'provider' || clinicSection !== 'intake'}><InitialEvaluation key={`${testCase.record.patientId}:${testCase.revision}`} record={testCase.record} busy={testCase.busy} connected={testCase.connected} active={view==='provider'&&clinicSection==='intake'} save={testCase.command} onPatient={()=>{setStep(0);switchView('patient');}}/></div>
       <div hidden={view !== 'provider' || !['mission','billing'].includes(clinicSection)} className="care-provider"><ConnectedCase key={testCase.record.patientId} record={testCase.record} busy={testCase.busy} command={testCase.command} onEvaluation={()=>setClinicSection('intake')}/></div>
@@ -1007,7 +1013,7 @@ export default function CareWorkspace() {
           </p>
         </main>
       ) : (
-        <main className="care-provider" hidden={['mission','intake','billing','cognition'].includes(clinicSection)}>
+        <main className="care-provider" hidden={['mission','intake','billing','cognition','system'].includes(clinicSection)}>
           <div hidden={clinicSection !== 'review'}>
           <div className="care-greeting">
             <p>PATIENT REVIEW</p>

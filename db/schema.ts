@@ -13,3 +13,11 @@ export const testPatientCases=sqliteTable('test_patient_cases',{
  revision:integer('revision').notNull(),
  updatedAt:text('updated_at').notNull(),
 },table=>[primaryKey({columns:[table.ownerId,table.patientId]})]);
+
+export const technicalIncidents=sqliteTable('technical_incidents',{
+ ownerId:text('owner_id').notNull(),
+ code:text('code').notNull(),
+ state:text('state').notNull(),
+ occurrences:integer('occurrences').notNull(),
+ updatedAt:integer('updated_at').notNull(),
+},table=>[primaryKey({columns:[table.ownerId,table.code]})]);

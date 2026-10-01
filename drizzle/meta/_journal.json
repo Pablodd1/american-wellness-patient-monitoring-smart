@@ -15,6 +15,13 @@
       "when": 1789833085455,
       "tag": "0001_boring_kitty_pryde",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1790898207008,
+      "tag": "0002_mighty_flatman",
+      "breakpoints": true
     }
   ]
 }
