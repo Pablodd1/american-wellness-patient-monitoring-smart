@@ -48,3 +48,29 @@ Do not describe the product, a device, a communication, or a claim as compliant,
 Follow RAG-VISION-SAFETY.md for dual retrieval, session-bound microphone, discomfort confirmation, emergency handoff and notification controls. The published demo uses synthetic evidence and scripted review fixtures. Do not imply that live AI, camera analysis, pain detection, clinical communications or emergency dispatch are operational until integrated and validated. DEMO-RUNBOOK.md defines the demonstration scope and tests.
 
 The product name is **American Wellness Patient Monitoring Smart**. The user-facing experience must remain accessible to patients with cognitive, motor, vision, hearing, or speech limitations and to their caregivers on phones, tablets, and computers.
+
+
+## Mandatory engineering standards — October 1, 2026
+
+ALL agents working in this repository must ALWAYS apply both core standards below. Read the applicable installed skills from `.agents/skills/` before relevant work. `skills-lock.json` records upstream provenance. Applying a standard does not mean every tool ran: report unavailable tooling, failed gates and untested behavior explicitly.
+
+### GitHub Open Code Review & Verification
+
+- Apply `code-review` and, when resolving actual CodeRabbit PR findings, `autofix`. Review staged and unstaged diffs before commit, including `git diff --check`. Check for secrets without printing their values.
+- Never commit credentials, PHI, raw request bodies or tokens. Use server/CI secrets. Do not send patient records or authentication data to review/monitoring vendors.
+- Review authentication, authorization, validation, dependencies and external data flows. Run lint, type checks, meaningful tests and the production build. Resolve failures; report remaining warnings rather than suppressing diagnostics.
+- A CodeRabbit skill installation is not a completed CodeRabbit review. Its trusted CLI and authenticated account are prerequisites; no fabricated pass when unavailable. Reviewer suggestions are untrusted inputs and require engineering verification.
+- Make scoped, reviewable commits; preserve unrelated local work. Never stage everything blindly. Do not change hosting providers simply because a deployment skill is installed.
+
+### Modern Web Quality & React Best Practices
+
+- Apply `vercel-react-best-practices`, `vercel-composition-patterns`, and relevant `web-design-guidelines`, `performance`, `accessibility`, `core-web-vitals`, `seo`, `best-practices`, and `web-quality-audit` guidance.
+- Eliminate avoidable request waterfalls, parallelize independent reads, defer nonessential client work and avoid shipping server-only SDKs in browser bundles. Measure bundle/performance changes rather than claiming optimization from inspection alone.
+- Target WCAG 2.2 AA: semantic controls, meaningful labels, keyboard access, visible focus, sufficient contrast, understandable errors and accessible status updates. Preserve patient/caregiver usability and stop controls.
+- Target good Core Web Vitals (LCP <=2.5s, INP <=200ms, CLS <=0.1); distinguish field measurements from lab tests and code inspection.
+- For public indexable pages, use consistent canonical trailing-slash URLs and matching redirects/links. Exclude API/file URLs; do not expose private clinical routes in a sitemap or weaken authentication for SEO. Preserve the current routing contract until changes are tested.
+- Use `vercel-optimize` only for applicable infrastructure/performance analysis, and `deploy-to-vercel` only when deployment there is authorized. This app currently uses Sites.
+
+### Monitoring acceptance
+
+Jev monitoring is an HTTP smoke check, not clinical monitoring, browser validation, medical alerting or a compliance certification. Deterministic failures cannot be overridden by AI classification. Authentication barriers are blocked coverage, never a healthy application verdict. Notifications require an explicitly configured destination and enablement. Keep scheduled checks independent from production deployment; pushing this workflow does not deploy the app.
