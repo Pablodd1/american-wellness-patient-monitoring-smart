@@ -12,10 +12,10 @@ export function classify({status,kind,redirected=false,login=false,valid=true}) 
  const ok=kind!=='auth-guard' && status===200 && valid;
  return {state:ok?'pass':'error',is_operational:ok,severity:ok?'none':'critical',should_alert:!ok,reason:ok?'HTTP contract verified':'Unexpected response or unavailable route'};
 }
-export async function probe(base,route,fetcher=fetch) {
+export async function probe(base,route,fetcher=fetch,headers={}) {
  const start=performance.now();
  try {
-  const r=await fetcher(new URL(route.path,base),{redirect:'manual',signal:AbortSignal.timeout(10000)});
+  const r=await fetcher(new URL(route.path,base),{headers,redirect:'manual',signal:AbortSignal.timeout(10000)});
   // Never record or send response bodies, cookies, identity or query strings.
   let login=false, valid=true;
   if(r.status===200 && route.kind==='health') {
@@ -30,7 +30,8 @@ export async function probe(base,route,fetcher=fetch) {
  } catch {return {path:route.path,status:0,durationMs:Math.round(performance.now()-start),state:'error',is_operational:false,severity:'critical',should_alert:true,reason:'Network failure or timeout'};}
 }
 export async function enrich(rows,env=process.env,clientFactory) {
- if(!env.TYPESAFE_API_KEY)return {mode:'heuristic',reason:'TYPESAFE_API_KEY not configured',rows};
+ if(env.JEV_ENABLED!=='true')return {mode:'heuristic',reason:'TypeSafe enrichment disabled; deterministic HTTP checks are authoritative',rows};
+ if(!env.TYPESAFE_API_KEY)return {mode:'heuristic-fallback',reason:'TypeSafe enrichment requested but TYPESAFE_API_KEY not configured',rows};
  try {
   const {TypeSafeClient,choice,noul}=await import('@typesafe-ai/sdk');
   const config={apiKey:env.TYPESAFE_API_KEY,baseURL:'https://api.typesafe.ai',timeout:5000,logLevel:'off'};
@@ -55,13 +56,32 @@ export async function notify(report,env=process.env,fetcher=fetch) {
  else return 'not-configured';
  const r=await fetcher(url,{method:'POST',...options,redirect:'error',signal:AbortSignal.timeout(10000)});await r.body?.cancel();if(!r.ok)throw new Error('Notification failed');return 'sent';
 }
+// Credentials travel only to the validated origin, never across redirects.
+// The guard probe deliberately omits the user session to verify application rejection.
+export function monitorAccess(env={},origin='https://remote-wellness-monitoring.jasssss.chatgpt.site') {
+ const allowed=new URL(env.MONITOR_AUTH_ORIGIN||'https://remote-wellness-monitoring.jasssss.chatgpt.site');
+ if((env.SITES_SERVICE_TOKEN||env.MONITOR_SESSION_COOKIE) && origin!==allowed.origin)throw new Error('Monitoring credentials are restricted to MONITOR_AUTH_ORIGIN');
+ const guardHeaders={};
+ if(env.SITES_SERVICE_TOKEN)guardHeaders['OAI-Sites-Authorization']=`Bearer ${env.SITES_SERVICE_TOKEN}`;
+ return {guardHeaders,headers:{...guardHeaders,...(env.MONITOR_SESSION_COOKIE?{Cookie:env.MONITOR_SESSION_COOKIE}:{})}};
+}
+export function verifyGuardCoverage(rows) {
+ const reachedApplication=rows.some(row=>row.path!=='/api/test-case'&&row.state==='pass');
+ return rows.map(row=>row.path==='/api/test-case'&&row.state==='pass'&&!reachedApplication
+  ? {...row,state:'blocked',is_operational:false,severity:'warning',should_alert:true,reason:'Platform access is unverified; its 401 cannot verify the application auth guard'} : row);
+}
+export function exitCodeFor(report) {
+ return report.errors||report.notification==='failed'?1:report.blocked||report.mode==='heuristic-fallback'?2:0;
+}
 export async function main(env=process.env) {
  const base=new URL(env.BASE_URL||'https://remote-wellness-monitoring.jasssss.chatgpt.site/');
  if(base.username||base.password||base.search||base.hash||base.pathname!=='/'||!(base.protocol==='https:'||(base.protocol==='http:'&&['localhost','127.0.0.1','[::1]'].includes(base.hostname))))throw new Error('BASE_URL must be an HTTPS origin or local HTTP origin');
- const rows=await Promise.all(ROUTES.map(route=>probe(base,route)));
- const report={checkedAt:new Date().toISOString(),scope:'Unauthenticated HTTP smoke checks only; no browser, clinical or Core Web Vitals validation',...await enrich(rows,env),errors:rows.filter(r=>r.state==='error').length,blocked:rows.filter(r=>r.state==='blocked').length};
+ const access=monitorAccess(env,base.origin);
+ const rows=verifyGuardCoverage(await Promise.all(ROUTES.map(route=>probe(base,route,fetch,route.kind==='auth-guard'?access.guardHeaders:access.headers))));
+ const report={checkedAt:new Date().toISOString(),scope:'HTTP smoke checks only; no browser, clinical or Core Web Vitals validation',access:{platformCredentialConfigured:!!env.SITES_SERVICE_TOKEN,sessionConfigured:!!env.MONITOR_SESSION_COOKIE},...await enrich(rows,env),errors:rows.filter(r=>r.state==='error').length,blocked:rows.filter(r=>r.state==='blocked').length};
  try{report.notification=await notify(report,env);}catch{report.notification='failed';}
  await mkdir('artifacts',{recursive:true});await writeFile('artifacts/jev-audit.json',JSON.stringify(report,null,2));console.log(JSON.stringify(report,null,2));
- return report.errors||report.notification==='failed'?1:report.blocked||report.mode==='heuristic-fallback'?2:0;
+ return exitCodeFor(report);
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)main().then(code=>{process.exitCode=code;}).catch(()=>{console.error('Monitor configuration or execution failed; details suppressed to protect secrets.');process.exitCode=1;});
+

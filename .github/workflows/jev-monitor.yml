@@ -4,6 +4,7 @@ on:
     - cron: '17 */6 * * *'
   push:
     branches: [main, master]
+  pull_request:
   workflow_dispatch:
 permissions:
   contents: read
@@ -14,15 +15,6 @@ jobs:
   monitor:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    env:
-      BASE_URL: ${{ vars.BASE_URL || 'https://remote-wellness-monitoring.jasssss.chatgpt.site/' }}
-      TYPESAFE_API_KEY: ${{ secrets.TYPESAFE_API_KEY }}
-      JEV_MODEL: ${{ vars.JEV_MODEL || 'jev-1' }}
-      RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-      NOTIFICATION_EMAIL: ${{ secrets.NOTIFICATION_EMAIL }}
-      NOTIFICATION_FROM: ${{ vars.NOTIFICATION_FROM }}
-      NOTIFICATION_WEBHOOK: ${{ secrets.NOTIFICATION_WEBHOOK }}
-      JEV_NOTIFY: ${{ vars.JEV_NOTIFY || 'false' }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -34,12 +26,43 @@ jobs:
       - run: npm ci
       - run: node --test tests/jev-audit.test.mjs
       - name: Audit deployed routes
-        run: node scripts/jev-audit.mjs
+        if: github.event_name != 'pull_request'
+        shell: bash
+        env:
+          BASE_URL: ${{ vars.BASE_URL || 'https://remote-wellness-monitoring.jasssss.chatgpt.site/' }}
+          JEV_ENABLED: ${{ vars.JEV_ENABLED || 'false' }}
+          MONITOR_AUTH_ORIGIN: ${{ vars.MONITOR_AUTH_ORIGIN || 'https://remote-wellness-monitoring.jasssss.chatgpt.site' }}
+          SITES_SERVICE_TOKEN: ${{ secrets.SITES_SERVICE_TOKEN }}
+          MONITOR_SESSION_COOKIE: ${{ secrets.MONITOR_SESSION_COOKIE }}
+          TYPESAFE_API_KEY: ${{ secrets.TYPESAFE_API_KEY }}
+          JEV_MODEL: ${{ vars.JEV_MODEL || 'jev-1' }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          NOTIFICATION_EMAIL: ${{ secrets.NOTIFICATION_EMAIL }}
+          NOTIFICATION_FROM: ${{ vars.NOTIFICATION_FROM }}
+          NOTIFICATION_WEBHOOK: ${{ secrets.NOTIFICATION_WEBHOOK }}
+          JEV_NOTIFY: ${{ vars.JEV_NOTIFY || 'false' }}
+        run: |
+          set +e
+          node scripts/jev-audit.mjs
+          code=$?
+          set -e
+          if [ "$code" -eq 2 ]; then
+            echo "::warning::Application health is UNVERIFIED: authenticated coverage or requested TypeSafe enrichment is blocked. See the sanitized report."
+            echo "### Application health: UNVERIFIED" >> "$GITHUB_STEP_SUMMARY"
+            echo "Monitoring ran, but blocked coverage is not a healthy application verdict. Configure SITES_SERVICE_TOKEN and MONITOR_SESSION_COOKIE for authenticated verification. TypeSafe is optional; enable JEV_ENABLED only when intended." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [ "$code" -ne 0 ]; then
+            echo "### Application health: FAIL" >> "$GITHUB_STEP_SUMMARY"
+            exit "$code"
+          fi
+          echo "### Application HTTP contracts: PASS" >> "$GITHUB_STEP_SUMMARY"
       - name: Preserve sanitized report
-        if: always()
+        if: always() && github.event_name != 'pull_request'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: jev-monitor-report
           path: artifacts/jev-audit.json
           if-no-files-found: warn
           retention-days: 7
+
