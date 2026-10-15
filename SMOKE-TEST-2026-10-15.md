@@ -12,7 +12,7 @@ The hosted browser test reached an actual access denial: the private Site belong
 - `scripts/smoke-harness.mjs` bound only to 127.0.0.1:4173 and supplied a fictional dispatcher identity. This is a development fixture, never a production sign-in implementation.
 - In-app Chromium browser: doctor first, then patient/caregiver, followed by doctor review and failure/recovery tests.
 - Screen widths: normal desktop, 390 pixels, and 320 pixels. Patient and doctor pages had no horizontal document overflow. Larger-text plus higher-contrast settings also passed the 320-pixel overflow check. A keyboard Tab check moved to the next patient action.
-- `npm run check`: lint, TypeScript, 88 local tests and production build passed. Five tests are preexisting uncommitted Tenovi work; they are excluded from this release. The committed suite contains 83 tests.
+- `npm run check`: lint, TypeScript, 94 local tests and production build passed. Five tests are preexisting uncommitted Tenovi work; they are excluded from this release. The committed suite contains 89 tests.
 - `node scripts/smoke-workflow.mjs`: 40 HTTP/DB/asset assertions passed, zero failed. This script explicitly uses the isolated loopback fixture.
 - Local artifacts: `artifacts/workflow-smoke.json`, `artifacts/vision-readiness-smoke.json`, `artifacts/npm-audit-20261015.json`. These are ignored test outputs.
 - Browser screenshots are saved beside the repository in the task outputs folder: `patient-smoke-mobile.jpg`, `doctor-smoke-mobile.jpg`, `doctor-smoke-desktop.jpg`.
@@ -52,6 +52,8 @@ The real local workers loaded the pinned MediaPipe hand, face and body assets. T
 | Pose Landmarker Lite | 5 / 6 ms | 339 ms |
 
 These are one desktop run on synthetic blank input. The pixel guard can short-circuit blank inference. These numbers are not patient-video inference performance, mobile FPS, landmark accuracy, clinical reliability or motion-validation results. The unit suite separately tests stale/rejected frames, overlay visibility, projected angles and the timer's pause behavior. A live person/device test remains necessary for actual joints, occlusion, camera motion, timer behavior and media release.
+
+The final release also preserves the October 5 GitHub monitoring fix (PR #1), merged after a non-fast-forward push rejection. Its six additional tests pass; no remote work was overwritten.
 
 ## Fixed findings
 
