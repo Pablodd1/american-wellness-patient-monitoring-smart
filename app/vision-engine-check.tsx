@@ -410,11 +410,9 @@ export default function VisionEngineCheck({
         <div className="care-device-pipeline">
           <strong>First test combination</strong>
           <p>
-            MediaPipe handles the live hand, face-framing and seated-body
-            checks. MoveNet is the independent body challenger; RTMPose is the
-            independent hand/body lab validator. Deterministic quality rules
-            check both, and disagreement creates a clinician hold instead of an
-            averaged answer.
+            MediaPipe runs the local hand, face and seated-body checks with deterministic acquisition guards.
+            MoveNet and RTMPose are research candidates; independent model review is not integrated here.
+            The checks below test loading and blank-input handling, not clinical accuracy.
           </p>
         </div>
       )}

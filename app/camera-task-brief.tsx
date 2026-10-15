@@ -24,8 +24,8 @@ export default function CameraTaskBrief({mode, onReady, ready, disabled}: {mode:
     <Button variant="outline" onClick={read}>Read task instructions</Button>
     <output>{message}</output>
     <label className="care-ready"><input type="checkbox" checked={ready} disabled={disabled} onChange={e=>onReady(e.target.checked)} /> I understand the task and the camera is safely positioned.</label>
-    <p><strong>What gets measured:</strong> {task.measurement}</p>
-    <p className="care-hint">{task.interpretation} Your clinician must assign clinical assessments separately.</p>
+    <details><summary>What the camera can measure</summary><p><strong>What gets measured:</strong> {task.measurement}</p>
+    <p className="care-hint">{task.interpretation} Your clinician must assign clinical assessments separately.</p></details>
   </section>;
 }
 

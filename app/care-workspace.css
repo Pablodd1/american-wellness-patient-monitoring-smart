@@ -721,3 +721,8 @@
 .care-daily-fields {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:14px;} .care-daily-fields label {display:grid;gap:6px;} .care-daily-fields select {width:100%;padding:12px;background:white;border:1px solid #789a9d;border-radius:8px;color:#173e43;}
 
 .ce-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.ce-intake textarea{min-height:100px}.ce-intake textarea,.ce-intake input,.ce-intake select{width:100%;box-sizing:border-box}.ce-intake .care-ready input{width:20px;flex-shrink:0}.ce-intake li{margin:10px 0;line-height:1.6}.ce-storage{max-width:1160px;margin:15px auto!important}.ce-connected .care-import-preview{margin:15px 0}.ce-connected pre{overflow-wrap:anywhere}.ce-intake .care-field{font-size:1rem}.ce-intake .care-ready{align-items:flex-start}.ce-intake input[type=checkbox]{margin-top:5px}@media(max-width:700px){.ce-grid{grid-template-columns:1fr}.ce-storage{margin:12px!important}}
+
+.care-patient-receipt {display:block;padding:10px 14px;margin:14px 0;border-radius:10px;background:#e1f1ed;overflow-wrap:anywhere;font-size:.9em;}
+.care-patient .care-settings > summary {cursor:pointer;padding:12px 0;font-weight:650;}
+.care-app input,.care-app textarea,.care-app select {max-width:100%;} .care-app .care-choices>* {min-width:0;}
+@media(max-width:640px){.care-view{grid-template-columns:repeat(2,minmax(0,1fr));}.care-patient .ce-storage{margin:12px 0!important;padding:12px;}}

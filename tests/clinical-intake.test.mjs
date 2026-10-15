@@ -19,3 +19,9 @@ test('assessment submissions require exact approved version and keep only bounde
 test('head alignment is scale invariant and missing/occluded/multiple-person observations stay null',()=>{
  const p=Array.from({length:33},()=>({x:.5,y:.5,visibility:1}));p[7]={x:.4,y:.2,visibility:1};p[8]={x:.6,y:.2,visibility:1};p[11]={x:.3,y:.5,visibility:1};p[12]={x:.7,y:.5,visibility:1};assert.equal(measureHeadAlignment([p],640,480),0);p[7].x+=.05;p[8].x+=.05;const angle=measureHeadAlignment([p],640,480);assert.ok(angle>0);assert.equal(measureHeadAlignment([p],1280,960),angle);assert.equal(measureHeadAlignment([p,p],640,480),null);p[7].visibility=.1;assert.equal(measureHeadAlignment([p],640,480),null);assert.equal(measureHeadAlignment([],640,480),null);
 });
+
+test('uncertain overall answers are stored as a review hold even without detailed answers',()=>{
+ const result=sessionForStorage({id:'uncertain',actor:'Caregiver',planVersion:'p',symptom:'I need help answering'}, {digest:'p'});
+ assert.equal(result.status,'Needs review');
+ assert.equal(result.cameraSummary,'No camera evidence');
+});

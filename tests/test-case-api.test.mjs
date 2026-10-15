@@ -89,3 +89,9 @@ test('existing Jordan record survives migration and subsequent edits without cha
  assert.equal((await t.call('GET',null,'owner-a','https://test.local','demo-morgan')).data.revision,0);
  }finally{t.close();}
 });
+
+test('storage outages return retryable status without exposing database diagnostics',async()=>{
+ const h=createCaseHandlers(()=>({prepare(){throw Error('INTERNAL_SQL_DIAGNOSTIC');}}),()=> 'test-owner');
+ const response=await h.POST(new Request('https://test.local/api/test-case',{method:'POST',headers:{origin:'https://test.local','content-type':'application/json'},body:JSON.stringify({revision:0,action:'handoff'})}));
+ assert.equal(response.status,503);assert.equal((await response.json()).error,'Test storage is unavailable. Keep your draft open and retry.');
+});
