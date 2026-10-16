@@ -27,7 +27,7 @@ test('webhook failure propagates without hiding an outage',async()=>{
 test('Jev receives sanitized checks with requested model; outage facts remain authoritative',async()=>{
  const rows=[{path:'/',status:500,state:'error',should_alert:true}];
  const result=await enrich(rows,{JEV_ENABLED:'true',TYPESAFE_API_KEY:'synthetic-test-only'},()=>({systemOne:async request=>{
- assert.equal(request.model,'jev-1'); assert.deepEqual(request.state,{checks:rows});
+ assert.equal(request.model,'jev-1.13.0'); assert.deepEqual(request.state,{checks:rows});
  return {model:'test-model',answers:{is_operational:{noul:1},severity:{choice:'none'},should_alert:{noul:0}}};
  }}));
  assert.equal(result.mode,'jev');assert.equal(result.rows[0].should_alert,true);

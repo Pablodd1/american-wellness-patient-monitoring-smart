@@ -17,3 +17,5 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
+      - name: Evaluate fixed fictional note fixtures without a vendor call
+        run: npm run eval:jev

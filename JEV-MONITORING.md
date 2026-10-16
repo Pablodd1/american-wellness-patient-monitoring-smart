@@ -8,7 +8,7 @@ TypeSafe SDK 0.6.0 is a development-only dependency. It is imported only by the 
 
 ## Run and configure
 
-Run `npm run monitor`. BASE_URL defaults to the private demo. Set a rotated TYPESAFE_API_KEY securely in the shell or GitHub repository secrets to enable Jev; without it the monitor runs deterministic heuristics. The requested model is `jev-1`; set repository variable JEV_MODEL to a vendor-supported ID if your account does not accept that alias. No model availability or latency claim has been verified. SDK errors are summarized without printing credentials or response bodies.
+Run `npm run monitor`. BASE_URL defaults to the private demo. Set JEV_ENABLED=true and supply a rotated TYPESAFE_API_KEY securely in the shell or GitHub repository secrets to request Jev enrichment; by default the monitor runs deterministic heuristics. The default model is `jev-1.13.0`; set repository variable JEV_MODEL to a vendor-supported ID if your account does not accept that version. No model availability or latency claim has been verified. SDK errors are summarized without printing credentials or response bodies.
 
 The GitHub workflow runs on main/master pushes, manual dispatch and every six hours at minute 17 UTC. GitHub scheduling is best-effort, not a clinical alert SLA. Actions have read-only repository permissions and pinned action revisions. Reports expire after seven days. The existing application-check workflow retains build gates.
 

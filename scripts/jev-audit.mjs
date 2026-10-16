@@ -1,5 +1,6 @@
 import {pathToFileURL} from 'node:url';
 import {writeFile, mkdir} from 'node:fs/promises';
+export const DEFAULT_JEV_MODEL='jev-1.13.0';
 export const ROUTES = [
  {path:'/api/health',kind:'health'}, {path:'/',kind:'page'}, {path:'/testing',kind:'page'},
  {path:'/api/test-case',kind:'auth-guard'}, {path:'/vision/manifest.json',kind:'asset'},
@@ -36,7 +37,7 @@ export async function enrich(rows,env=process.env,clientFactory) {
   const {TypeSafeClient,choice,noul}=await import('@typesafe-ai/sdk');
   const config={apiKey:env.TYPESAFE_API_KEY,baseURL:'https://api.typesafe.ai',timeout:5000,logLevel:'off'};
   const client=clientFactory?clientFactory(config):new TypeSafeClient(config);
-  const result=await client.systemOne({model:env.JEV_MODEL||'jev-1',state:{checks:rows},questions:{
+  const result=await client.systemOne({model:env.JEV_MODEL||DEFAULT_JEV_MODEL,state:{checks:rows},questions:{
    is_operational:noul('Are all required HTTP checks passing? Blocked checks mean unverified, not operational.'),
    severity:choice('Classify operational severity.',{none:'All checks passed or explicitly not applicable',warning:'Checks blocked',critical:'Failed required HTTP check'}),
    should_alert:noul('Should an operator investigate a failed or blocked required check?'),

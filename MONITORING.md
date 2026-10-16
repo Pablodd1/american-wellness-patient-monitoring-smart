@@ -43,3 +43,5 @@ Run `node --test tests/jev-audit.test.mjs`, then `npm run lint`,
 `npm run typecheck`, `npm test` and `npm run build`.
 Deployment is separate from this workflow. Merging a monitor change does not
 publish a new Site version or provision GitHub secrets.
+
+The default monitoring model is pinned to `jev-1.13.0` (official stable release checked October 16, 2026). `JEV_MODEL` can override the HTTP monitor; the separate note-evaluation pilot keeps its own pinned contract. See JEV-NOTE-PILOT.md.

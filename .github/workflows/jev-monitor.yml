@@ -35,7 +35,7 @@ jobs:
           SITES_SERVICE_TOKEN: ${{ secrets.SITES_SERVICE_TOKEN }}
           MONITOR_SESSION_COOKIE: ${{ secrets.MONITOR_SESSION_COOKIE }}
           TYPESAFE_API_KEY: ${{ secrets.TYPESAFE_API_KEY }}
-          JEV_MODEL: ${{ vars.JEV_MODEL || 'jev-1' }}
+          JEV_MODEL: ${{ vars.JEV_MODEL || 'jev-1.13.0' }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           NOTIFICATION_EMAIL: ${{ secrets.NOTIFICATION_EMAIL }}
           NOTIFICATION_FROM: ${{ vars.NOTIFICATION_FROM }}
