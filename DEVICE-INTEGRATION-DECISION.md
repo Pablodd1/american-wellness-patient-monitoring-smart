@@ -2,7 +2,11 @@
 
 Status: procurement research and synthetic adapter contract. No vendor connection, purchase, production approval, coverage determination or billing claim has been made.
 
-## Recommended pilot path
+## Selected vendor update — September 21, 2026
+
+The user selected **Tenovi for blood pressure**, citing its lower quoted cost. This supersedes the Withings recommendation below; independent price comparison has not been repeated. The local `lib/tenovi-measurements.mjs` decoder and tests are synthetic-only preparation. No Tenovi account, webhook, device or live data connection is configured. Do not change the active demo while the user is testing. See TENOVI-INTEGRATION.md.
+
+## Previous recommended pilot path
 
 ### Blood pressure engineering unit: Withings BPM Connect, model WPM05
 
