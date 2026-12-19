@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -125,7 +126,7 @@ const capabilities = [
   ],
 ];
 
-export default function CareWorkspace({initialView='provider',initialPatientId='demo-jordan'}:{initialView?:'patient'|'provider';initialPatientId?:string}) {
+export default function CareWorkspace({initialView='provider',initialPatientId='demo-jordan',initialMission=false}:{initialView?:'patient'|'provider';initialPatientId?:string;initialMission?:boolean}) {
   const testCase = useTestCase(initialPatientId);
   const [unsavedEvaluation,setUnsavedEvaluation]=useState(false);
   const [pendingCloud, setPendingCloud] = useState<Record<string,unknown>|null>(null);
@@ -134,7 +135,7 @@ export default function CareWorkspace({initialView='provider',initialPatientId='
     initialView,
   );
   const [baseline, setBaseline] = useState<Baseline | null>(null);
-  const [clinicSection, setClinicSection] = useState<'intake' | 'billing' | 'mission' | 'review' | 'plan' | 'tools' | 'cognition' | 'system'>('intake');
+  const [clinicSection, setClinicSection] = useState<'intake' | 'billing' | 'mission' | 'review' | 'plan' | 'tools' | 'cognition' | 'system'>(initialMission?'mission':'intake');
   const [assigned, setAssigned] = useState(false);
   const [actor, setActor] = useState('Patient');
   const [profile, setProfile] = useState<Profile>('ataxia');
@@ -463,7 +464,7 @@ export default function CareWorkspace({initialView='provider',initialPatientId='
           <HeartPulse />
           <strong>American Wellness</strong>
         </div>
-        <span>Patient Monitoring Smart</span>
+        {view==='provider' && !unsavedEvaluation && !pendingCloud && step===0 ? <Link prefetch={false} href="/admin" style={{fontWeight:700,textDecoration:'underline'}}>Clinic admin</Link> : <span>Patient Monitoring Smart</span>}
       </header>
       <nav className="care-view" aria-label="Care workspace">
         <Button variant={view === 'provider' && clinicSection === 'intake' ? 'default' : 'outline'} onClick={()=>{setClinicSection('intake');switchView('provider');}}>Initial evaluation</Button>
