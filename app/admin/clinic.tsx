@@ -5,13 +5,13 @@ import {
   HeartPulse,
   ArrowUpRight,
   RefreshCw,
-  VideoOff,
   DoorOpen,
   Activity,
   ChevronRight,
 } from 'lucide-react';
 import { DEMO_PATIENTS } from '@/lib/clinical-intake.mjs';
 import type { Intake } from '../use-test-case';
+import Hardware from './hardware';
 import Preview from './preview';
 import './clinic.css';
 
@@ -88,7 +88,13 @@ async function loadSummary(
     return null;
   }
 }
-export default function Clinic() {
+export default function Clinic({
+  role,
+  roomsAllowed,
+}: {
+  role: string;
+  roomsAllowed: number[];
+}) {
   const [index, select] = useState(0);
   const [filter, search] = useState('');
   const [revision, refresh] = useState(0);
@@ -135,9 +141,13 @@ export default function Clinic() {
         <strong>
           <HeartPulse /> American Wellness
         </strong>
-        <Link prefetch={false} href="/">
-          Doctor workspace <ArrowUpRight />
-        </Link>
+        {role === 'clinic' ? (
+          <a href={'/signout-with-chatgpt?return_to=%2F'} target="_top">Sign out</a>
+        ) : (
+          <Link prefetch={false} href="/">
+            Doctor workspace <ArrowUpRight />
+          </Link>
+        )}
       </header>
       <div className="ca-wrap">
         <div className="ca-title">
@@ -155,8 +165,8 @@ export default function Clinic() {
           </button>
         </div>
         <p>
-          Room assignments and device readings are simulated. Remote cameras are
-          disconnected. One private test account covers all views.
+          Room assignments and device readings are simulated. Use Hardware check
+          for authorized equipment only.
         </p>
         <div className="ca-metrics">
           {[
@@ -246,17 +256,28 @@ export default function Clinic() {
                       </p>
                     )}
                   </div>
-                  <div className="ca-links">
-                    <Link prefetch={false} href={'/?workspace=provider&patient=' + room.person.id}>
-                      Open evaluation <ArrowUpRight />
-                    </Link>
-                    <Link prefetch={false} href={'/?workspace=mission&patient=' + room.person.id}>
-                      Review results <ArrowUpRight />
-                    </Link>
-                    <Link prefetch={false} href={'/?workspace=patient&patient=' + room.person.id}>
-                      Patient view <ArrowUpRight />
-                    </Link>
-                  </div>
+                  {role !== 'clinic' && (
+                    <div className="ca-links">
+                      <Link
+                        prefetch={false}
+                        href={'/?workspace=provider&patient=' + room.person.id}
+                      >
+                        Open evaluation <ArrowUpRight />
+                      </Link>
+                      <Link
+                        prefetch={false}
+                        href={'/?workspace=mission&patient=' + room.person.id}
+                      >
+                        Review results <ArrowUpRight />
+                      </Link>
+                      <Link
+                        prefetch={false}
+                        href={'/?workspace=patient&patient=' + room.person.id}
+                      >
+                        Patient view <ArrowUpRight />
+                      </Link>
+                    </div>
+                  )}
                 </>
               ) : (
                 <output>
@@ -282,15 +303,10 @@ export default function Clinic() {
               ))}
               {!room.devices.length && <p>No devices assigned.</p>}
             </section>
-            <section>
-              <h2>
-                <VideoOff /> Room camera offline
-              </h2>
-              <p>
-                No remote feed is configured for this room. The check below
-                shows only the device in front of you.
-              </p>
-            </section>
+            <Hardware
+              room={101 + index}
+              allowed={roomsAllowed.includes(101 + index)}
+            />
             <Preview />
           </div>
         </div>

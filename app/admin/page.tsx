@@ -1,3 +1,4 @@
+import {access} from '../access';
 import { getChatGPTUser, chatGPTSignInPath } from '../chatgpt-auth';
 import Clinic from './clinic';
 export const dynamic = 'force-dynamic';
@@ -10,5 +11,7 @@ export default async function AdminPage() {
         <a href={chatGPTSignInPath('/admin')}>Sign in with ChatGPT</a>
       </main>
     );
-  return <Clinic />;
+  const grant=access(owner.userId);
+  if(!grant||!['demo','clinic','doctor'].includes(grant.role))return <main>Clinic access required.</main>;
+  return <Clinic role={grant.role} roomsAllowed={grant.rooms}/>;
 }

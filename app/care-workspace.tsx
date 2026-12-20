@@ -126,7 +126,7 @@ const capabilities = [
   ],
 ];
 
-export default function CareWorkspace({initialView='provider',initialPatientId='demo-jordan',initialMission=false}:{initialView?:'patient'|'provider';initialPatientId?:string;initialMission?:boolean}) {
+export default function CareWorkspace({role='demo',initialView='provider',initialPatientId='demo-jordan',initialMission=false}:{role?:import('./access').Role;initialView?:'patient'|'provider';initialPatientId?:string;initialMission?:boolean}) {
   const testCase = useTestCase(initialPatientId);
   const [unsavedEvaluation,setUnsavedEvaluation]=useState(false);
   const [pendingCloud, setPendingCloud] = useState<Record<string,unknown>|null>(null);
@@ -137,7 +137,8 @@ export default function CareWorkspace({initialView='provider',initialPatientId='
   const [baseline, setBaseline] = useState<Baseline | null>(null);
   const [clinicSection, setClinicSection] = useState<'intake' | 'billing' | 'mission' | 'review' | 'plan' | 'tools' | 'cognition' | 'system'>(initialMission?'mission':'intake');
   const [assigned, setAssigned] = useState(false);
-  const [actor, setActor] = useState('Patient');
+  const home=role==='patient'||role==='caregiver';
+  const [actor, setActor] = useState(role==='caregiver'?'Caregiver':'Patient');
   const [profile, setProfile] = useState<Profile>('ataxia');
   const [large, setLarge] = useState(false);
   const [contrast, setContrast] = useState(false);
@@ -249,8 +250,8 @@ export default function CareWorkspace({initialView='provider',initialPatientId='
     const r=testCase.record;
     if(r.approved){
       const measurements=[];
-      if(r.sara!=='')measurements.push({name:'SARA',value:Number(r.sara),unit:'score',method:'Clinician entered',quality:'accepted'});
-      if(r.tug!=='')measurements.push({name:'TUG',value:Number(r.tug),unit:'seconds',method:'Clinician timed',quality:'accepted'});
+      if(r.sara!=null&&r.sara!=='')measurements.push({name:'SARA',value:Number(r.sara),unit:'score',method:'Clinician entered',quality:'accepted'});
+      if(r.tug!=null&&r.tug!=='')measurements.push({name:'TUG',value:Number(r.tug),unit:'seconds',method:'Clinician timed',quality:'accepted'});
       const evaluation={schemaVersion:1,synthetic:true,evaluationId:r.approved.digest,patientId:r.patientId,evaluatedAt:r.approved.at,source:'Reviewed connected test evaluation',profile:'ataxia',protocolVersion:'clinician-selected-test-plan-v1',setup:r.instructions,measurements};
       setBaseline({evaluation,approvedAt:r.approved.at,reviewer:r.approved.reviewer,sourceText:r.note});setProfile('ataxia');setAssigned(true);setScheduledSession(r.followupDate);setObservationPanel('face-body');
     }else{setAssigned(false);setBaseline(null);}
@@ -446,6 +447,7 @@ export default function CareWorkspace({initialView='provider',initialPatientId='
     );
   }
   function switchView(next: 'website' | 'patient' | 'provider') {
+    if(home)return;
     stopMedia();
     window.speechSynthesis?.cancel();
     setView(next);
@@ -466,7 +468,7 @@ export default function CareWorkspace({initialView='provider',initialPatientId='
         </div>
         {view==='provider' && !unsavedEvaluation && !pendingCloud && step===0 ? <Link prefetch={false} href="/admin" style={{fontWeight:700,textDecoration:'underline'}}>Clinic admin</Link> : <span>Patient Monitoring Smart</span>}
       </header>
-      <nav className="care-view" aria-label="Care workspace">
+      {!home&&<nav className="care-view" aria-label="Care workspace">
         <Button variant={view === 'provider' && clinicSection === 'intake' ? 'default' : 'outline'} onClick={()=>{setClinicSection('intake');switchView('provider');}}>Initial evaluation</Button>
         <Button
           variant={view === 'website' ? 'default' : 'outline'}
@@ -489,7 +491,7 @@ export default function CareWorkspace({initialView='provider',initialPatientId='
         >
           Doctor workspace
         </Button>
-      </nav>
+      </nav>}
       {view === 'patient' && <details className="care-access-bar"><summary>Voice controls · use without touching</summary><VoiceControls scope={`${view}-${step === 4 ? 'complete' : 'active'}`} /></details>}
       {view === 'website' && <AboutCare navigate={switchView} />}
       {view === 'provider' && <section className="care-clinic-heading">
@@ -504,7 +506,7 @@ export default function CareWorkspace({initialView='provider',initialPatientId='
 
       {view === 'provider' && clinicSection === 'system' && <SystemHealth />}
       {view === 'provider' && clinicSection === 'cognition' && <CognitiveAssessments key={testCase.record.patientId} patientId={testCase.record.patientId} alias={testCase.record.alias} />}
-      <div hidden={view !== 'provider' || clinicSection !== 'intake'}><InitialEvaluation key={`${testCase.record.patientId}:${testCase.revision}`} record={testCase.record} busy={testCase.busy} connected={testCase.connected} active={view==='provider'&&clinicSection==='intake'} onDirty={()=>setUnsavedEvaluation(true)} save={async(action,payload)=>{const saved=await testCase.command(action,payload);if(saved)setUnsavedEvaluation(false);return saved;}} onPatient={()=>{setStep(0);switchView('patient');}}/></div>
+      {!home&&<><div hidden={view !== 'provider' || clinicSection !== 'intake'}><InitialEvaluation key={`${testCase.record.patientId}:${testCase.revision}`} record={testCase.record} busy={testCase.busy} connected={testCase.connected} active={view==='provider'&&clinicSection==='intake'} onDirty={()=>setUnsavedEvaluation(true)} save={async(action,payload)=>{const saved=await testCase.command(action,payload);if(saved)setUnsavedEvaluation(false);return saved;}} onPatient={()=>{setStep(0);switchView('patient');}}/></div>
       <div hidden={view !== 'provider' || !['mission','billing'].includes(clinicSection)} className="care-provider"><ConnectedCase key={testCase.record.patientId} record={testCase.record} busy={testCase.busy} command={testCase.command} onEvaluation={()=>setClinicSection('intake')}/></div>
       <div hidden={view !== 'provider' || clinicSection !== 'mission'}>
         <details className="care-provider care-settings"><summary>Explore historical sample charts · separate fictional data</summary><MissionControl liveCount={sessions.length} onLive={() => switchView('patient')} onReview={() => setClinicSection('review')} /></details>
@@ -582,7 +584,7 @@ export default function CareWorkspace({initialView='provider',initialPatientId='
           </details>
         </div>
       </div>
-      {view === 'website' ? null : view === 'patient' ? (
+      </>}{view === 'website' ? null : view === 'patient' ? (
         <main className={`care-patient ${step === 3 ? "care-practice-page" : ""}`}>
           <div className="care-greeting">
             <p>YOUR DAILY CHECK-IN</p>
@@ -688,7 +690,7 @@ export default function CareWorkspace({initialView='provider',initialPatientId='
             {step === 0 && (
               <>
                 <div className="care-choices">
-                  {['Patient', 'Caregiver'].map((role) => (
+                  {(home?[actor]:['Patient', 'Caregiver']).map((role) => (
                     <Button
                       key={role}
                       variant={actor === role ? 'default' : 'outline'}
@@ -714,7 +716,7 @@ export default function CareWorkspace({initialView='provider',initialPatientId='
                       : 'Your care plan is waiting for clinic setup.'}
                   </strong>
                 </p>
-                {!assigned && (
+                {!home && !assigned && (
                   <div className="care-test-case">
                     <strong>Patient usability test</strong>
                     <p>
@@ -734,7 +736,7 @@ export default function CareWorkspace({initialView='provider',initialPatientId='
                 )}
                 {testCase.record.sessions.some(s=>s.status==='Needs review'||s.status==='Reviewed — hold for reassessment')&&<output>Your previous check-in needs care-team review. Practice is paused. Contact your clinic directly; no notification is sent by this demo.</output>}
                 <Button
-                  disabled={!assigned || !!pendingCloud || testCase.busy || (testCase.record.approved !== null && testCase.record.sessions.some(s=>s.status==='Needs review'||s.status==='Reviewed — hold for reassessment'))}
+                  disabled={(home&&!testCase.connected)||!assigned || !!pendingCloud || testCase.busy || (testCase.record.approved !== null && testCase.record.sessions.some(s=>s.status==='Needs review'||s.status==='Reviewed — hold for reassessment'))}
                   className="care-primary"
                   onClick={() => {
                     setDailyReport({});setSymptom('');setReady(false);setHeld(false);setNotice('');
@@ -987,7 +989,7 @@ export default function CareWorkspace({initialView='provider',initialPatientId='
                 )}
                 <Button
                   className="care-primary"
-                  disabled={!!pendingCloud}
+                  hidden={home} disabled={!!pendingCloud}
                   onClick={() => {setClinicSection('mission');switchView('provider');}}
                 >
                   See it in the provider demo
@@ -1019,7 +1021,7 @@ export default function CareWorkspace({initialView='provider',initialPatientId='
               <span>Always available. No speech required.</span>
             </div>
           )}
-          {step===0&&<details className="care-settings"><summary>Demo patient and saved record</summary>{storageControls}</details>}
+          {!home&&step===0&&<details className="care-settings"><summary>Demo patient and saved record</summary>{storageControls}</details>}
           <p className="care-footnote">
             Connected summaries save to your private test record when an approved plan is active. Legacy fixture checks stay in this page. No clinician is notified.
           </p>
