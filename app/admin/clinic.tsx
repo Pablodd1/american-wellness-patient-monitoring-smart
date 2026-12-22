@@ -78,7 +78,7 @@ async function loadSummary(
         .length,
       held: r.sessions.some(
         (s) =>
-          s.planVersion === r.approved?.digest &&
+          // A prior hold stays active across plan revisions until clinician review.
           (s.status === 'Needs review' ||
             s.status === 'Reviewed — hold for reassessment'),
       ),

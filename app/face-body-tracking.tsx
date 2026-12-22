@@ -70,6 +70,7 @@ export type FaceBodyEvidence = {
   taskBrief?: typeof CAMERA_TASKS.body | typeof CAMERA_TASKS.face | typeof CAMERA_TASKS.neck;
   guidedTask?: { protocol: string; elapsedMs: number; completed: boolean };
   mskAlgorithm?: string;
+  alignmentAlgorithm?: string;
   feedbackVersion?: string;
   pixelGuard?: string;
   staleResultLimitMs?: number;
@@ -360,7 +361,9 @@ export default function FaceBodyTracking({
             endReason: 'In progress',
             summary: summarizeVisualQuality([]),
             samples: [],
-            ...(mode === 'body' ? { mskAlgorithm: MSK_ALGORITHM } : {}),
+            ...(selectedTask === 'neck'
+              ? { alignmentAlgorithm: 'ear-shoulder-midpoint-tilt-v1' }
+              : mode === 'body' ? { mskAlgorithm: MSK_ALGORITHM } : {}),
           };
           publish();
           maximum = window.setTimeout(
@@ -369,7 +372,7 @@ export default function FaceBodyTracking({
           );
           scheduleFrame(0);
         } else if (data.type === 'result' && row) {
-          const headAlignment = mode === 'body' ? measureHeadAlignment(data.landmarks, row.width, row.height) : null;
+          const headAlignment = selectedTask === 'neck' ? measureHeadAlignment(data.landmarks, row.width, row.height) : null;
           const baseMeasurement = measureVisualQuality(mode, data.landmarks);
           const taskMeasurement = selectedTask === 'neck' ? {...baseMeasurement,usable:headAlignment!==null,reason:headAlignment!==null?'Visible head and shoulder landmarks':'Keep both ears and shoulders visible; no alignment measurement available'} : baseMeasurement;
           const measurement = data.inputQuality?.usable === false ? {...baseMeasurement, usable:false, reason:data.inputQuality.reason} : taskMeasurement;
@@ -383,7 +386,7 @@ export default function FaceBodyTracking({
               : null,
             ...measurement,
             headAlignment: measurement.usable ? headAlignment : null,
-            ...(mode === 'body'
+            ...(mode === 'body' && selectedTask === 'body'
               ? {
                   msk: measureMskProjection(
                     data.landmarks,
@@ -522,7 +525,7 @@ export default function FaceBodyTracking({
           ))}
         </svg>, overlay.current
       )}
-      {active === 'body' && <p className="care-live-metrics">Head-to-shoulder axis tilt: {!stale && latestSample?.headAlignment != null ? latestSample.headAlignment.toFixed(1)+'°' : 'Unavailable'}. Image-plane alignment only; not swallowing safety or neck range of motion. Observation elapsed: {snapshots.body?.samples.length ? Math.max(0,((snapshots.body.samples.at(-1)!.timeMs-snapshots.body.samples[0].timeMs)/1000)).toFixed(0) : '0'} seconds.</p>}
+      {active === 'body' && selectedTask === 'neck' && <p className="care-live-metrics">Head-to-shoulder axis tilt: {!stale && latestSample?.headAlignment != null ? latestSample.headAlignment.toFixed(1)+'°' : 'Unavailable'}. Image-plane alignment only; not swallowing safety or neck range of motion. Observation elapsed: {snapshots.body?.samples.length ? Math.max(0,((snapshots.body.samples.at(-1)!.timeMs-snapshots.body.samples[0].timeMs)/1000)).toFixed(0) : '0'} seconds.</p>}
       {active === 'body' && selectedTask === 'body' && <p className="care-live-metrics">Current projected angle · model left: {!stale && latestSample?.usable ? latestSample.msk?.left?.toFixed(0) ?? '—' : '—'} · model right: {!stale && latestSample?.usable ? latestSample.msk?.right?.toFixed(0) ?? '—' : '—'}. Degrees in the image plane; not clinical range of motion.</p>}
       {active === 'body' && snapshots.body && <FaceBodyAnalytics evidence={snapshots.body} />}
       {(['face', 'body'] as const).map(
@@ -553,6 +556,9 @@ export function FaceBodyAnalytics({
       {item.guidedTask && <p>Guided demo: {(item.guidedTask.elapsedMs / 1000).toFixed(1)} / 29 seconds of cues. {item.guidedTask.completed ? 'Cue sequence completed' : 'Incomplete'}. Cues are not verified repetitions or a clinical assessment.</p>}
       {item.taskBrief && <details open><summary>Task and instructions used</summary><p>{item.taskBrief.title} · {item.taskBrief.id}</p><p>{item.taskBrief.purpose}</p><p>{item.taskBrief.setup}</p><p>{item.taskBrief.instructions}</p><p>{item.taskBrief.measurement}</p><p>{item.taskBrief.interpretation}</p></details>}
       <p>Source: local model-estimated landmarks. No hidden joints are filled in by this application; visible estimates are not independently verified anatomical positions.</p>
+      {item.alignmentAlgorithm && (
+        <p>Last projected head and shoulder tilt: {item.samples.at(-1)?.headAlignment?.toFixed(0) ?? 'Unavailable'}{item.samples.at(-1)?.headAlignment != null && '°'}. This only describes the camera image. It cannot establish swallowing safety.</p>
+      )}
       {item.mode === 'body' && item.mskAlgorithm && (
         <div>
           <h4>Experimental MSK · image-plane elbow angles</h4>

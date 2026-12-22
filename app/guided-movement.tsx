@@ -24,7 +24,7 @@ export default function GuidedMovement({ sample, fps, target, task, stop }: {
       setNow(time);
       if (task.current.elapsedMs >= TASK_DURATION_MS) {
         task.current.completed = true;
-        finish('Guided demo complete; cues are not verified repetitions');
+        finish('Timer finished. Movement and repetitions were not verified');
       }
     }, 100);
     return () => { clearInterval(timer); window.speechSynthesis?.cancel(); };

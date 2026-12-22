@@ -5,7 +5,7 @@ import {emptyIntake} from '@/lib/clinical-intake.mjs';
 export type Intake=ReturnType<typeof emptyIntake>;
 export function useTestCase(initialPatientId='demo-jordan'){
  const [record,setRecord]=useState<Intake>(()=>emptyIntake(initialPatientId)),[revision,setRevision]=useState(0),[status,setStatus]=useState('Loading private test record…'),[busy,setBusy]=useState(true),[connected,setConnected]=useState(false);
- async function load(patientId=initialPatientId){setBusy(true);try{const response=await fetch('/api/test-case?patientId='+encodeURIComponent(patientId),{cache:'no-store'});const data=await response.json() as {record:Intake;revision:number;error?:string};if(!response.ok)throw Error(data.error);setRecord(data.record);setRevision(data.revision);setConnected(true);setStatus(`Private test record loaded · revision ${data.revision}.`);return true;}catch(e){setConnected(false);setStatus(e instanceof Error?e.message:'Unable to load test record.');return false;}finally{setBusy(false);}}
+ async function load(patientId=initialPatientId){setBusy(true);try{const response=await fetch('/api/test-case?patientId='+encodeURIComponent(patientId),{cache:'no-store'});const data=await response.json() as {record:Intake;revision:number;error?:string};if(!response.ok)throw Error(data.error);setRecord(data.record);setRevision(data.revision);setConnected(true);setStatus(`Private test record loaded · revision ${data.revision}.`);return data.record;}catch(e){setConnected(false);setStatus(e instanceof Error?e.message:'Unable to load test record.');return false;}finally{setBusy(false);}}
  // Fetch the external account record once; state changes occur after the response.
  // oxlint-disable-next-line react/react-compiler
  useEffect(()=>{void load();},[initialPatientId]);
