@@ -1,4 +1,5 @@
 'use client';
+import { rmssd } from '@/lib/monitor';
 import { useState, useRef, useEffect } from 'react';
 type Device = EventTarget & {
   gatt: {
@@ -22,9 +23,13 @@ type Bluetooth = {
 export default function Hardware({
   room,
   allowed,
+  patient,
+  version,
 }: {
   room: number;
   allowed: boolean;
+  patient: string;
+  version: number;
 }) {
   const [mode, setMode] = useState('');
   const [status, setStatus] = useState('');
@@ -51,7 +56,7 @@ export default function Hardware({
       window.removeEventListener('pagehide', leave);
       leave();
     };
-  }, [room, allowed]);
+  }, [room, allowed, patient, version]);
   async function start(kind: string) {
     if (mode || !ok || document.hidden || (kind !== 'sensor' && !allowed))
       return;
@@ -69,6 +74,31 @@ export default function Hardware({
       () => stop('Session ended after one minute.'),
       60000,
     );
+    const rr: number[] = [];
+    // Compare reduced luminance grids only for this foreground connection.
+    const grid = document.createElement('canvas');
+    grid.width = 32;
+    grid.height = 18;
+    const sample = grid.getContext('2d', { willReadFrequently: true });
+    let previous: number[] | undefined;
+    function change() {
+      if (!canvas.current || !sample) return '';
+      sample.drawImage(canvas.current, 0, 0, 32, 18);
+      const raw = sample.getImageData(0, 0, 32, 18).data;
+      const next = Array.from(
+        { length: 32 * 18 },
+        (_, i) => (raw[4 * i] + 2 * raw[4 * i + 1] + raw[4 * i + 2]) / 4,
+      );
+      const before = previous;
+      previous = next;
+      if (!before) return ' · comparing next image';
+      const changed = next.filter(
+        (v, i) => Math.abs(v - before[i]) > 25,
+      ).length;
+      return (
+        ' · scene change ' + Math.round((changed * 100) / next.length) + '%'
+      );
+    }
     function update() {
       const v = ch?.value;
       if (closed || !v) return;
@@ -77,10 +107,42 @@ export default function Hardware({
         return;
       }
       const bpm = v.getUint8(0) & 1 ? v.getUint16(1, true) : v.getUint8(1);
+      const flags = v.getUint8(0);
+      const offset = (flags & 1 ? 3 : 2) + (flags & 8 ? 2 : 0);
+      if (
+        !bpm ||
+        (flags & 6) === 4 ||
+        !(flags & 16) ||
+        offset >= v.byteLength ||
+        (v.byteLength - offset) % 2
+      )
+        rr.length = 0;
+      else
+        for (let pos = offset; pos + 1 < v.byteLength; pos += 2) {
+          const interval = v.getUint16(pos, true);
+          if (!interval) {
+            rr.length = 0;
+            break;
+          }
+          rr.push((interval * 1000) / 1024);
+          if (rr.length > 60) rr.shift();
+        }
+      const variability = rr.length >= 10 ? rmssd(rr) : null;
       setStatus(
-        bpm
-          ? bpm + ' bpm · ' + new Date().toLocaleTimeString()
-          : 'No valid reading',
+        (flags & 6) === 4
+          ? 'Check sensor contact'
+          : bpm
+            ? bpm +
+              ' bpm · ' +
+              new Date().toLocaleTimeString() +
+              (variability === null
+                ? ' · no RR estimate'
+                : ' · ' +
+                  variability +
+                  ' ms RMSSD · ' +
+                  rr.length +
+                  ' intervals · unvalidated')
+            : 'No valid reading',
       );
       window.clearTimeout(timer);
       timer = window.setTimeout(lost, 10000);
@@ -108,7 +170,10 @@ export default function Hardware({
           ctx.fillText('ROOM ' + room + '  /  SIMULATION ONLY', 30, 160);
           const stamp = new Date().toLocaleTimeString();
           ctx.fillText(stamp, 30, 205);
-          setStatus('Local pattern · ' + stamp + ' · no camera connected');
+          ctx.fillRect(30 + (new Date().getSeconds() % 6) * 90, 260, 80, 60);
+          setStatus(
+            'Local pattern · ' + stamp + ' · no camera connected' + change(),
+          );
           timer = window.setTimeout(draw, 1000);
         };
         draw();
@@ -123,7 +188,11 @@ export default function Hardware({
             );
             const res = await fetch('/api/room?room=' + room, {
               method: 'POST',
-              headers: { 'x-aw-view': 'confirm' },
+              headers: {
+                'x-aw-view': 'confirm',
+                'x-aw-patient': patient,
+                'x-aw-version': String(version),
+              },
               cache: 'no-store',
               signal: controller.signal,
             });
@@ -143,7 +212,8 @@ export default function Hardware({
             setStatus(
               'Snapshot received ' +
                 new Date().toLocaleTimeString() +
-                ' · capture time unverified',
+                ' · capture time unverified' +
+                change(),
             );
             window.clearTimeout(timer);
             timer = window.setTimeout(() => void frame(), 3000);
@@ -233,6 +303,12 @@ export default function Hardware({
         aria-label="Remote room snapshot"
       />
       <output>{status}</output>
+      {(mode === 'camera' || mode === 'pattern') && (
+        <p>
+          Scene change compares brightness between snapshots. Lighting and
+          camera shifts count too. No person, fall or vital sign detection.
+        </p>
+      )}
     </section>
   );
 }

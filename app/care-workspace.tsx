@@ -500,7 +500,7 @@ export default function CareWorkspace({role='demo',initialView='provider',initia
           <HeartPulse />
           <strong>American Wellness</strong>
         </div>
-        {view==='provider' && !unsavedEvaluation && !pendingCloud && step===0 ? <Link prefetch={false} href="/admin" style={{fontWeight:700,textDecoration:'underline'}}>Clinic admin</Link> : <span>Patient Monitoring Smart</span>}
+        {view==='provider' && !unsavedEvaluation && !pendingCloud && step===0 ? <Link prefetch={false} href={'/admin?patient='+encodeURIComponent(testCase.record.patientId)} style={{fontWeight:700,textDecoration:'underline'}}>Mission Control · rooms &amp; devices</Link> : <span>Patient Monitoring Smart</span>}
       </header>
       {!home&&<nav className="care-view" aria-label="Care workspace">
         <Button variant={view === 'provider' && clinicSection === 'intake' ? 'default' : 'outline'} onClick={()=>{setClinicSection('intake');switchView('provider');}}>Initial evaluation</Button>

@@ -1,5 +1,5 @@
-import { env } from 'cloudflare:workers';
 import { access } from '../../access';
+import { cameraSource, db } from '../monitor/storage';
 export const dynamic = 'force-dynamic';
 const headers = {
   'Cache-Control': 'private, no-store',
@@ -20,20 +20,23 @@ export async function POST(request: Request) {
   if (![101, 102, 103, 104].includes(room) || !g.rooms.includes(room))
     return error(403);
   try {
-    const source = JSON.parse(
-      (env as unknown as { AW_CAMERAS: string }).AW_CAMERAS,
-    )[room];
-    const url = new URL(source.url);
+    const assignment = async () =>
+      db()
+        .prepare(
+          'SELECT patient,version FROM monitor_assignments WHERE owner=? AND room=?',
+        )
+        .bind(g.owner, room)
+        .first<{ patient: string; version: number }>();
+    const current = await assignment();
     if (
-      url.protocol !== 'https:' ||
-      url.username ||
-      url.password ||
-      !source.token ||
-      source.enabled !== true ||
-      !(Date.parse(source.until) > Date.now())
+      !current ||
+      current.patient !== request.headers.get('x-aw-patient') ||
+      String(current.version) !== request.headers.get('x-aw-version')
     )
       return error(403);
-    const res = await fetch(url, {
+    const source = cameraSource(room, current.patient, current.version);
+    if (!source) return error(403);
+    const res = await fetch(source.url, {
       redirect: 'error',
       headers: {
         Authorization: 'Bearer ' + source.token,
@@ -67,6 +70,23 @@ export async function POST(request: Request) {
       bytes[length - 1] !== 217
     )
       return error(502);
+    // Record each authorized frame release only while the assignment still matches.
+    if (Date.parse(source.until) <= Date.now()) return error(403);
+    const result = await db()
+      .prepare(
+        'INSERT INTO monitor_camera_access(owner,actor,patient,room,version,at) SELECT owner,?,patient,room,version,? FROM monitor_assignments WHERE owner=? AND room=? AND patient=? AND version=?',
+      )
+      .bind(
+        g.subject,
+        new Date().toISOString(),
+        g.owner,
+        room,
+        current.patient,
+        current.version,
+      )
+      .run();
+    if (result.meta.changes !== 1 || Date.parse(source.until) <= Date.now())
+      return error(403);
     return new Response(bytes.slice(0, length), {
       headers: { ...headers, 'Content-Type': 'image/jpeg' },
     });

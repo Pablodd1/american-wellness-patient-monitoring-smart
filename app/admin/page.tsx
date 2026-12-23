@@ -1,8 +1,12 @@
-import {access} from '../access';
+import { access } from '../access';
 import { getChatGPTUser, chatGPTSignInPath } from '../chatgpt-auth';
 import Clinic from './clinic';
 export const dynamic = 'force-dynamic';
-export default async function AdminPage() {
+export default async function AdminPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ patient?: string }>;
+}) {
   const owner = await getChatGPTUser();
   if (!owner)
     return (
@@ -11,7 +15,18 @@ export default async function AdminPage() {
         <a href={chatGPTSignInPath('/admin')}>Sign in with ChatGPT</a>
       </main>
     );
-  const grant=access(owner.userId);
-  if(!grant||!['demo','clinic','doctor'].includes(grant.role))return <main>Clinic access required.</main>;
-  return <Clinic role={grant.role} roomsAllowed={grant.rooms}/>;
+  const grant = access(owner.userId);
+  if (!grant || !['demo', 'clinic', 'doctor', 'billing'].includes(grant.role))
+    return <main>Clinic access required.</main>;
+  const { patient } = await searchParams;
+  return (
+    <Clinic
+      role={grant.role}
+      initial={
+        ['doctor', 'demo'].includes(grant.role) && typeof patient === 'string'
+          ? patient
+          : ''
+      }
+    />
+  );
 }
