@@ -5,7 +5,8 @@ import { advanceMovement, movementPhase, TASK_DURATION_MS } from '@/lib/guided-m
 import { Button } from '@/components/ui/button';
 
 type Sample = { timeMs: number; usable: boolean; msk?: { left: number | null; right: number | null } };
-export default function GuidedMovement({ sample, fps, target, task, stop }: {
+export default function GuidedMovement({ sample, fps, target, task, stop, signal }: {
+  signal:string;
   sample: Sample | null; fps: number | null; target: HTMLElement | null;
   task: RefObject<{ protocol: string; elapsedMs: number; completed: boolean }>;
   stop: (reason: string) => void;
@@ -38,6 +39,7 @@ export default function GuidedMovement({ sample, fps, target, task, stop }: {
     <progress max={TASK_DURATION_MS} value={task.current.elapsedMs} aria-label="Guided demo progress" />
     <div>{Math.ceil((TASK_DURATION_MS - task.current.elapsedMs) / 1000)} seconds of cues left · {fps?.toFixed(1) ?? '—'} samples/s</div>
     <div className="care-movement-values">Left {!waiting ? sample?.msk?.left?.toFixed(0) : '—'}° · Right {!waiting ? sample?.msk?.right?.toFixed(0) : '—'}°</div>
+    <p>{signal}</p>
     <p>Image-plane angles · demo only. Stop for discomfort, dizziness or difficulty. Cues do not count completed movements.</p>
     <Button variant="outline" onClick={() => setPaused(!paused)}>{paused ? 'Resume demo' : 'Pause demo'}</Button>{' '}
     <Button variant="outline" onClick={() => stop('Stopped by participant')}>Stop demo</Button>

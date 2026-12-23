@@ -64,6 +64,19 @@ async function handle(request: Request) {
     revision: number;
   };
   if (home && r.patientId !== grant.patient) return deny();
+  if (
+    !post &&
+    grant.role === 'doctor' &&
+    new URL(request.url).searchParams.get('watch') === '1'
+  ) {
+    return Response.json(
+      {
+        revision,
+        concern: r.sessions.some((s) => s.status === 'Needs review'),
+      },
+      { headers: { 'Cache-Control': 'private, no-store' } },
+    );
+  }
   const record =
     grant.role === 'doctor'
       ? r

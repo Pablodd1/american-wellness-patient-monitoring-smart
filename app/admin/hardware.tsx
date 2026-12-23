@@ -3,9 +3,7 @@ import { useState, useRef, useEffect } from 'react';
 type Device = EventTarget & {
   gatt: {
     connect: () => Promise<{
-      getPrimaryService: (
-        id: string,
-      ) => Promise<{
+      getPrimaryService: (id: string) => Promise<{
         getCharacteristic: (id: string) => Promise<Characteristic>;
       }>;
     }>;
@@ -53,9 +51,10 @@ export default function Hardware({
       window.removeEventListener('pagehide', leave);
       leave();
     };
-  }, []);
+  }, [room, allowed]);
   async function start(kind: string) {
-    if (mode || !ok || document.hidden) return;
+    if (mode || !ok || document.hidden || (kind !== 'sensor' && !allowed))
+      return;
     setMode(kind);
     setStatus('Connecting…');
     let closed = false,
@@ -96,9 +95,32 @@ export default function Hardware({
       device?.gatt?.disconnect();
     };
     try {
+      if (kind === 'pattern') {
+        const draw = () => {
+          const ctx = canvas.current?.getContext('2d');
+          if (closed || !ctx) return;
+          ['#0f3344', '#00665b', '#507a82', '#203044'].forEach((color, i) => {
+            ctx.fillStyle = color;
+            ctx.fillRect(160 * i, 0, 160, 360);
+          });
+          ctx.fillStyle = 'white';
+          ctx.font = 'bold 26px sans-serif';
+          ctx.fillText('ROOM ' + room + '  /  SIMULATION ONLY', 30, 160);
+          const stamp = new Date().toLocaleTimeString();
+          ctx.fillText(stamp, 30, 205);
+          setStatus('Local pattern · ' + stamp + ' · no camera connected');
+          timer = window.setTimeout(draw, 1000);
+        };
+        draw();
+        return;
+      }
       if (kind === 'camera') {
         async function frame() {
           try {
+            timer = window.setTimeout(
+              () => stop('Snapshot timed out. View cleared.'),
+              6000,
+            );
             const res = await fetch('/api/room?room=' + room, {
               method: 'POST',
               headers: { 'x-aw-view': 'confirm' },
@@ -123,6 +145,7 @@ export default function Hardware({
                 new Date().toLocaleTimeString() +
                 ' · capture time unverified',
             );
+            window.clearTimeout(timer);
             timer = window.setTimeout(() => void frame(), 3000);
           } catch {
             if (!closed)
@@ -186,6 +209,11 @@ export default function Hardware({
                 View room
               </button>
             )}
+            {allowed && (
+              <button disabled={!ok} onClick={() => void start('pattern')}>
+                Simulate room display
+              </button>
+            )}
             <button disabled={!ok} onClick={() => void start('sensor')}>
               Pair heart rate sensor
             </button>
@@ -197,7 +225,7 @@ export default function Hardware({
         </button>
       )}
       <canvas
-        hidden={mode !== 'camera'}
+        hidden={mode !== 'camera' && mode !== 'pattern'}
         width={640}
         height={360}
         style={{ maxWidth: '100%' }}

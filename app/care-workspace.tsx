@@ -28,6 +28,7 @@ import {DEMO_PATIENTS,PLAN_OPTIONS} from '@/lib/clinical-intake.mjs';
 import {useTestCase} from './use-test-case';
 import ClinicalExplainer from './clinical-explainer';
 import VoiceControls from './voice-controls';
+import { movementEvidence } from '@/lib/motion-evidence';
 import TrainingExamples from './training-examples';
 import VisionEngineCheck, {
   type VisionReadinessRecord,
@@ -128,7 +129,9 @@ const capabilities = [
 
 export default function CareWorkspace({role='demo',initialView='provider',initialPatientId='demo-jordan',initialMission=false}:{role?:import('./access').Role;initialView?:'patient'|'provider';initialPatientId?:string;initialMission?:boolean}) {
   const testCase = useTestCase(initialPatientId);
-  const [unsavedEvaluation,setUnsavedEvaluation]=useState(false);
+  const [evaluationEdited,setUnsavedEvaluation]=useState(false);
+  const [pendingPassage,setPendingPassage]=useState(false);
+  const unsavedEvaluation=evaluationEdited||pendingPassage;
   const [pendingCloud, setPendingCloud] = useState<Record<string,unknown>|null>(null);
   const planVersionAtStart = useRef<string|null>(null);
   const [view, setView] = useState<'website' | 'patient' | 'provider'>(
@@ -154,6 +157,7 @@ export default function CareWorkspace({role='demo',initialView='provider',initia
   const [large, setLarge] = useState(false);
   const [contrast, setContrast] = useState(false);
   const [support, setSupport] = useState<string[]>([]);
+  const [es,setEs]=useState(false);
   const [step, setStep] = useState(0);
   const [dailyReport, setDailyReport] = useState<Record<string,string>>({});
   const [symptom, setSymptom] = useState('');
@@ -195,7 +199,11 @@ export default function CareWorkspace({role='demo',initialView='provider',initia
   const startedAt = useRef<number | null>(null);
   const stepHeading = useRef<HTMLHeadingElement>(null);
   const plan = plans[profile];
-  const instruction =
+  const instruction = es && step<3 ? [
+    '¿Quién le ayuda hoy? Revise el plan con su cuidador.',
+    '¿Cómo se siente hoy? Revise las seis preguntas y elija su respuesta general.',
+    held?'Descanse y contacte a su equipo. No se envían avisos.':'Permanezca sentado con apoyo. Las instrucciones de cámara están en inglés. Pida ayuda si no las entiende.'
+  ][step] :
     step === 0
       ? 'Who is helping with your check-in today?'
       : step === 1
@@ -404,7 +412,7 @@ export default function CareWorkspace({role='demo',initialView='provider',initia
       const value = last?.usable ? last.msk?.[side] : null;
       return value == null ? 'unavailable' : `${value.toFixed(0)}°`;
     };
-    return `Final projected elbows (model left/right): ${angle('left')} / ${angle('right')}. Timer tracks cues only. Repetitions unverified.`;
+    return `Final projected elbows (model left/right): ${angle('left')} / ${angle('right')}. Timer tracks cues only. Motion v1 · ${movementEvidence(v.samples).description}`;
   }
   function finish(stopped = false) {
     stopTracking.current?.(stopped ? 'Safety stop' : 'Check-in finished');
@@ -479,7 +487,7 @@ export default function CareWorkspace({role='demo',initialView='provider',initia
     setView(next);
     window.history.replaceState(null,'','/?patient='+encodeURIComponent(testCase.record.patientId)+'&workspace='+(next==='patient'?'patient':'provider'));
   }
-  const storageControls = (<section className="care-card ce-storage"><strong>Demonstration patients · fictional records only</strong><label>Choose a saved workflow<select aria-label="Demonstration patient" value={testCase.record.patientId} disabled={testCase.busy || !!pendingCloud || unsavedEvaluation || (step>0&&step<4)} onChange={e=>void selectDemoPatient(e.target.value)}>{DEMO_PATIENTS.map(p=><option key={p.id} value={p.id}>{p.name} — {p.scenario}</option>)}<option value="demo-jordan">Jordan Ellis — existing test record</option></select></label><p>{unsavedEvaluation?'Unsaved evaluation: save the draft before reloading or changing patients. ':''}Save your evaluation before switching. Each patient keeps a separate plan, saved assessments, clinician reviews and billing-review packet. Finish the current check-in before changing patients.</p><output className="care-notice">{testCase.status}</output><Button variant="outline" disabled={testCase.busy || !!pendingCloud || unsavedEvaluation || (step>0&&step<4)} onClick={()=>void testCase.load(testCase.record.patientId)}>Reload saved test record</Button>{!testCase.connected&&!testCase.busy&&<p>Sign in through the private hosted site to save a fictional record. Production patient/doctor logins are not configured.</p>}{pendingCloud&&!saveBlocked&&<Button disabled={testCase.busy} onClick={()=>void syncPending(pendingCloud)}>Retry saving assessment summary</Button>}</section>);
+  const storageControls = (<section className="care-card ce-storage"><strong>Demonstration patients · fictional records only</strong><label>Choose a saved workflow<select aria-label="Demonstration patient" value={testCase.record.patientId} disabled={testCase.busy || !!pendingCloud || unsavedEvaluation || (step>0&&step<4)} onChange={e=>void selectDemoPatient(e.target.value)}>{DEMO_PATIENTS.map(p=><option key={p.id} value={p.id}>{p.name} — {p.scenario}</option>)}<option value="demo-jordan">Jordan Ellis — existing test record</option></select></label><p>{pendingPassage?'Add or clear the pending passage before leaving the evaluation. ':unsavedEvaluation?'Unsaved evaluation: save the draft before reloading or changing patients. ':''}Save your evaluation before switching. Each patient keeps a separate plan, saved assessments, clinician reviews and billing-review packet. Finish the current check-in before changing patients.</p><output className="care-notice">{testCase.status}</output><Button variant="outline" disabled={testCase.busy || !!pendingCloud || unsavedEvaluation || (step>0&&step<4)} onClick={()=>void testCase.load(testCase.record.patientId)}>Reload saved test record</Button>{!testCase.connected&&!testCase.busy&&<p>Sign in through the private hosted site to save a fictional record. Production patient/doctor logins are not configured.</p>}{pendingCloud&&!saveBlocked&&<Button disabled={testCase.busy} onClick={()=>void syncPending(pendingCloud)}>Retry saving assessment summary</Button>}</section>);
   return (
     <div
       className={`care-app ${large ? 'care-large' : ''} ${contrast ? 'care-contrast' : ''}`}
@@ -518,7 +526,12 @@ export default function CareWorkspace({role='demo',initialView='provider',initia
           Doctor workspace
         </Button>
       </nav>}
-      {view === 'patient' && <details className="care-access-bar"><summary>Voice controls · use without touching</summary><VoiceControls scope={`${view}-${step === 4 ? 'complete' : 'active'}`} /></details>}
+      {view === 'patient' && <div className="care-access-bar"><Button variant="outline" aria-pressed={es} onClick={()=>{window.speechSynthesis?.cancel();setEs(!es);}}>{es?'English':'Español · registro diario'}</Button>
+      <details><summary>{es?'Control por voz':'Voice controls · use without touching'}</summary><VoiceControls key={String(es)+String(step===4)} es={es} scope={`${view}-${step===4?'complete':'active'}`} answerDaily={(q,a)=>{
+        const key=DAILY_DOMAINS[q-1][0];
+        setDailyReport(old=>({...old,[key]:DAILY_ANSWERS[a]}));
+        return es?['Sin respuesta','Sin cambios','Nuevo o peor','No sé / necesito ayuda'][a]:DAILY_ANSWERS[a];
+      }}/></details></div>}
       {view === 'website' && <AboutCare navigate={switchView} />}
       {view === 'provider' && <section className="care-clinic-heading">
         <p className="care-eyebrow">DOCTOR WORKSPACE</p>
@@ -532,8 +545,8 @@ export default function CareWorkspace({role='demo',initialView='provider',initia
 
       {view === 'provider' && clinicSection === 'system' && <SystemHealth />}
       {view === 'provider' && clinicSection === 'cognition' && <CognitiveAssessments key={testCase.record.patientId} patientId={testCase.record.patientId} alias={testCase.record.alias} />}
-      {!home&&<><div hidden={view !== 'provider' || clinicSection !== 'intake'}><InitialEvaluation key={`${testCase.record.patientId}:${testCase.revision}`} record={testCase.record} busy={testCase.busy} connected={testCase.connected} active={view==='provider'&&clinicSection==='intake'} onDirty={()=>setUnsavedEvaluation(true)} save={async(action,payload)=>{const saved=await testCase.command(action,payload);if(saved)setUnsavedEvaluation(false);return saved;}} onPatient={()=>{setStep(0);switchView('patient');}}/></div>
-      <div hidden={view !== 'provider' || !['mission','billing'].includes(clinicSection)} className="care-provider"><ConnectedCase key={testCase.record.patientId} record={testCase.record} busy={testCase.busy} command={testCase.command} onEvaluation={()=>setClinicSection('intake')}/></div>
+      {!home&&<><div hidden={view !== 'provider' || clinicSection !== 'intake'}><InitialEvaluation onPending={setPendingPassage} key={`${testCase.record.patientId}:${testCase.revision}`} record={testCase.record} busy={testCase.busy} connected={testCase.connected} active={view==='provider'&&clinicSection==='intake'} onDirty={()=>setUnsavedEvaluation(true)} save={async(action,payload)=>{const saved=await testCase.command(action,payload);if(saved)setUnsavedEvaluation(false);return saved;}} onPatient={()=>{setStep(0);switchView('patient');}}/></div>
+      <div hidden={view !== 'provider' || !['mission','billing'].includes(clinicSection)} className="care-provider"><ConnectedCase key={testCase.record.patientId} record={testCase.record} watch={role==='doctor'&&view==='provider'&&clinicSection==='mission'&&!unsavedEvaluation&&testCase.connected} revision={testCase.revision} busy={testCase.busy||unsavedEvaluation} reload={()=>void testCase.load(testCase.record.patientId)} command={testCase.command} onEvaluation={()=>setClinicSection('intake')}/></div>
       <div hidden={view !== 'provider' || clinicSection !== 'mission'}>
         <details className="care-provider care-settings"><summary>Explore historical sample charts · separate fictional data</summary><MissionControl liveCount={sessions.length} onLive={() => switchView('patient')} onReview={() => setClinicSection('review')} /></details>
       </div>
@@ -686,7 +699,7 @@ export default function CareWorkspace({role='demo',initialView='provider',initia
             <progress max="5" value={step + 1} aria-label="Check-in progress" />
             <h2 id="step-title" ref={stepHeading} tabIndex={-1}>
               {
-                [
+                es?['Antes de empezar','¿Cómo se siente?','Preparación','Cámara',pendingCloud?'Pendiente de guardar':'Registro terminado'][step]:[
                   'Let’s get comfortable',
                   'How are you feeling?',
                   'Get ready',
@@ -696,7 +709,7 @@ export default function CareWorkspace({role='demo',initialView='provider',initia
               }
             </h2>
             <p>{instruction}</p>
-            <Button
+            <Button data-voice-label="Read this step"
               variant="outline"
               onClick={() => {
                 if (!window.speechSynthesis) {
@@ -706,12 +719,12 @@ export default function CareWorkspace({role='demo',initialView='provider',initia
                   return;
                 }
                 window.speechSynthesis.cancel();
-                window.speechSynthesis.speak(
-                  new SpeechSynthesisUtterance(instruction),
-                );
+                const utterance=new SpeechSynthesisUtterance(instruction);
+                utterance.lang=es&&step<3?'es-ES':'en-US';
+                window.speechSynthesis.speak(utterance);
               }}
             >
-              <Volume2 /> Read this step
+              <Volume2 /> {es?'Leer instrucciones':'Read this step'}
             </Button>
             {step === 0 && (
               <>
@@ -762,7 +775,7 @@ export default function CareWorkspace({role='demo',initialView='provider',initia
                 )}
                 {role==='doctor'&&<output>Patient preview only. Use the assigned patient or caregiver account to start a check-in.</output>}{home&&(!testCase.connected||reviewHold||!testCase.record.approved)&&<Button disabled={testCase.busy} onClick={()=>void testCase.load(testCase.record.patientId)}>Refresh care plan</Button>}{reviewHold&&<output>Your care team needs to review a previous check-in. Practice is paused. Contact your clinic directly. This demo sends no alerts.</output>}
                 <Button
-                  disabled={role==='doctor'||(home&&!testCase.connected)||!assigned||!!pendingCloud||testCase.busy||reviewHold}
+                  data-voice-label="Start my check-in" disabled={role==='doctor'||(home&&!testCase.connected)||!assigned||!!pendingCloud||testCase.busy||reviewHold}
                   className="care-primary"
                   onClick={async () => {
                     if (home) {
@@ -786,20 +799,28 @@ export default function CareWorkspace({role='demo',initialView='provider',initia
                     setStep(1);
                   }}
                 >
-                  Start my check-in <ArrowRight />
+                  {es?'Iniciar registro':'Start my check-in'} <ArrowRight />
                 </Button>
               </>
             )}
             {step === 1 && (
-              <><section className="care-task-brief"><h3>Changes over the past 24 hours</h3><p>Patient or caregiver report. Leave an answer unreported if unknown. This checklist is not a diagnosis or validated symptom score.</p><div className="care-daily-fields">{DAILY_DOMAINS.map(([key,label])=><label key={key}>{label}<select value={dailyReport[key]??'Not reported'} onChange={e=>setDailyReport(old=>({...old,[key]:e.target.value}))}>{DAILY_ANSWERS.map(answer=><option key={answer}>{answer}</option>)}</select></label>)}</div><p>New concerns or uncertainty pause camera practice for review. This demo does not notify your clinic; contact your care team directly. For an emergency, call your local emergency number.</p></section>
+              <><section className="care-task-brief" lang={es?'es':'en'}>
+                <h3>{es?'Cambios en las últimas 24 horas':'Changes over the past 24 hours'}</h3>
+                <p>{es?'Si no sabe, deje la pregunta sin responder. Revise sus respuestas antes de continuar.':'Patient or caregiver report. Leave an answer unreported if unknown. Check your answers before continuing.'}</p>
+                <div className="care-daily-fields">{DAILY_DOMAINS.map(([key,label],i)=><label key={key}>{i+1}. {es?['Equilibrio o coordinación de las manos','Caídas o casi caídas','Habla o dificultad para tragar','Cansancio o tolerancia a la actividad','Actividades diarias o ayuda necesaria','Medicamentos o efectos no deseados'][i]:label}
+                  <select data-question={i+1} value={dailyReport[key]??'Not reported'} onChange={e=>{const value=e.currentTarget.value;setDailyReport(old=>({...old,[key]:value}));}}>
+                    {DAILY_ANSWERS.map((answer,j)=><option key={answer} value={answer}>{es?['Sin respuesta','Sin cambios','Nuevo o peor','No sé / necesito ayuda'][j]:answer}</option>)}
+                  </select></label>)}</div>
+                <p>{es?'Los cambios preocupantes o las dudas pausan la práctica. Esta demo no avisa a la clínica. Contacte a su equipo directamente. En caso de emergencia, llame al número local de emergencias.':'New concerns or uncertainty pause camera practice for review. This demo does not notify your clinic. Contact your care team directly. For an emergency, call your local emergency number.'}</p>
+              </section>
               <div className="care-choices">
                 {[
                   'About the same',
                   'Better today',
                   'Something feels worse',
                   'I need help answering',
-                ].map((answer) => (
-                  <Button
+                ].map((answer,index) => (
+                  <Button data-voice-label={answer}
                     variant="outline"
                     key={answer}
                     onClick={() => {
@@ -814,7 +835,7 @@ export default function CareWorkspace({role='demo',initialView='provider',initia
                       setStep(2);
                     }}
                   >
-                    {answer}
+                    {es?['Igual','Mejor','Peor','Ayuda para responder'][index]:answer}
                   </Button>
                 ))}
               </div></>
@@ -824,13 +845,13 @@ export default function CareWorkspace({role='demo',initialView='provider',initia
                 {held ? (
                   <>
                     <p className="care-alert">
-                      Your report needs review. Skip the device check and rest.
+                      {es?'Su informe requiere revisión. Descanse sin usar la cámara.':'Your report needs review. Skip the device check and rest.'}
                     </p>
                     <Button
                       className="care-primary"
-                      onClick={() => finish(true)}
+                      data-voice-label="Finish and flag for review" onClick={() => finish(true)}
                     >
-                      Finish and flag for review
+                      {es?'Marcar para revisión':'Finish and flag for review'}
                     </Button>
                   </>
                 ) : (
@@ -841,12 +862,12 @@ export default function CareWorkspace({role='demo',initialView='provider',initia
                         checked={ready}
                         onChange={(e) => setReady(e.target.checked)}
                       />
-                      {actor === 'Caregiver'
+                      {es?'El paciente está sentado con apoyo y su cuidador está presente.':actor === 'Caregiver'
                         ? 'The patient is seated and I am ready to help.'
                         : 'I am safely seated and my caregiver is here.'}
                     </label>
                     <Button
-                      disabled={!ready}
+                      data-voice-label="Continue" disabled={!ready}
                       className="care-primary"
                       onClick={() => {
                         log(
@@ -856,7 +877,7 @@ export default function CareWorkspace({role='demo',initialView='provider',initia
                         setStep(3);
                       }}
                     >
-                      Continue <ArrowRight />
+                      {es?'Continuar':'Continue'} <ArrowRight />
                     </Button>
                   </>
                 )}
@@ -972,7 +993,7 @@ export default function CareWorkspace({role='demo',initialView='provider',initia
                 <div className="care-complete">
                   <ShieldCheck />
                   <strong>
-                    {pendingCloud ? 'Not yet saved' : held ? 'Flagged for review' : 'Check-in finished'}
+                    {es?(pendingCloud?'Pendiente de guardar':held?'Marcado para revisión':'Registro terminado'):pendingCloud ? 'Not yet saved' : held ? 'Flagged for review' : 'Check-in finished'}
                   </strong>
                   <p>
                     {symptom || 'No symptom answer recorded'} · {actor} reported
@@ -1027,7 +1048,7 @@ export default function CareWorkspace({role='demo',initialView='provider',initia
                 >
                   See it in the provider demo
                 </Button>}
-                <section className="care-result-summary"><h3>{pendingCloud?(saveBlocked?'Summary needs clinic review':'Keep this page open until your summary is saved'):testCase.record.approved?'Summary saved for clinic review':'Results available in this page'}</h3><p>Only saved summaries appear in the clinic record. This demo sends no alerts. Contact your clinic directly if you need help.</p><p>{sessions.find((s) => s.id === selected)?.visualEvidence.reduce((total, item) => total + item.summary.usable, 0) ?? 0} usable face/body frames. Missing measurements are not a health score.</p><p><strong>Clinician follow-up:</strong> {scheduledSession ? (scheduledSession.length===10?scheduledSession:new Date(scheduledSession).toLocaleString()) : "Awaiting care-team schedule."} Follow your clinician’s written plan. Do not repeat an exercise because of an AI score.</p></section>
+                <section className="care-result-summary"><h3>{es?(pendingCloud?(saveBlocked?'Se necesita revisión de la clínica':'Mantenga abierta la página hasta que se guarde el informe'):testCase.record.approved?'Informe guardado para revisión':'Resultados disponibles en esta página'):pendingCloud?(saveBlocked?'Summary needs clinic review':'Keep this page open until your summary is saved'):testCase.record.approved?'Summary saved for clinic review':'Results available in this page'}</h3><p>{es?'Solo se muestran informes guardados en la clínica. Esta demo no envía avisos. Si necesita ayuda, contacte a su clínica directamente.':'Only saved summaries appear in the clinic record. This demo sends no alerts. Contact your clinic directly if you need help.'}</p><p>{sessions.find((s) => s.id === selected)?.visualEvidence.reduce((total, item) => total + item.summary.usable, 0) ?? 0} usable face/body frames. Missing measurements are not a health score.</p><p><strong>Clinician follow-up:</strong> {scheduledSession ? (scheduledSession.length===10?scheduledSession:new Date(scheduledSession).toLocaleString()) : "Awaiting care-team schedule."} Follow your clinician’s written plan. Do not repeat an exercise because of an AI score.</p></section>
                 {!held && !reviewHold && !pendingCloud && (
                   <Button
                     variant="outline"
@@ -1048,8 +1069,8 @@ export default function CareWorkspace({role='demo',initialView='provider',initia
           </section>
           {step > 0 && step < 4 && (
             <div className="care-stop">
-              <Button variant="destructive" onClick={() => finish(true)}>
-                <Hand /> Stop · I need help
+              <Button data-voice-label="Stop · I need help" variant="destructive" onClick={() => finish(true)}>
+                <Hand /> {es?'Alto · necesito ayuda':'Stop · I need help'}
               </Button>
               <span>Always available. No speech required.</span>
             </div>

@@ -27,6 +27,7 @@ import {
 import CameraTaskBrief from './camera-task-brief';
 import { CAMERA_TASKS } from '@/lib/camera-task.mjs';
 import GuidedMovement from './guided-movement';
+import { movementEvidence } from '@/lib/motion-evidence';
 
 type Mode = 'face' | 'body';
 type FrameScheduler = 'video-frame-callback-v1' | 'timer-currentTime-v1';
@@ -452,7 +453,7 @@ export default function FaceBodyTracking({
       {active && <p><strong>{CAMERA_TASKS[selectedTask].title}</strong> · {CAMERA_TASKS[selectedTask].purpose}</p>}
 
       {selectedTask === 'body' && <p>Seated demo: rest 5 seconds, then three gentle bend/return instruction cycles. This tests tracking, not a disease or treatment response.</p>}
-      {active === 'body' && selectedTask === 'body' && <GuidedMovement sample={latestSample} fps={liveSummary?.effectiveSampleFps ?? null} target={null} task={taskRef} stop={(reason) => stop.current(reason)} />}
+      {active === 'body' && selectedTask === 'body' && <GuidedMovement signal={movementEvidence(snapshots.body?.samples??[]).description} sample={latestSample} fps={liveSummary?.effectiveSampleFps ?? null} target={null} task={taskRef} stop={(reason) => stop.current(reason)} />}
 
       <p>Start below after opening the camera. Angles are experimental image measurements, not clinical range of motion.</p>
       <div className="care-choices care-visual-modes">
@@ -554,6 +555,7 @@ export function FaceBodyAnalytics({
       <h3>{item.mode === 'face' ? 'Face' : 'Seated body'} framing quality</h3>
       <p><strong>{summary.usable === 0 ? 'No usable acquisition evidence' : 'Acquisition evidence only — clinical interpretation pending'}</strong></p>
       {item.guidedTask && <p>Guided demo: {(item.guidedTask.elapsedMs / 1000).toFixed(1)} / 29 seconds of cues. {item.guidedTask.completed ? 'Cue sequence completed' : 'Incomplete'}. Cues are not verified repetitions or a clinical assessment.</p>}
+      {item.guidedTask && <p><strong>{movementEvidence(item.samples).description}</strong> If the signal was unclear, leave the result for review. Do not push farther to change the count.</p>}
       {item.taskBrief && <details open><summary>Task and instructions used</summary><p>{item.taskBrief.title} · {item.taskBrief.id}</p><p>{item.taskBrief.purpose}</p><p>{item.taskBrief.setup}</p><p>{item.taskBrief.instructions}</p><p>{item.taskBrief.measurement}</p><p>{item.taskBrief.interpretation}</p></details>}
       <p>Source: local model-estimated landmarks. No hidden joints are filled in by this application; visible estimates are not independently verified anatomical positions.</p>
       {item.alignmentAlgorithm && (
