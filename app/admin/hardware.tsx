@@ -58,7 +58,7 @@ export default function Hardware({
     };
   }, [room, allowed, patient, version]);
   async function start(kind: string) {
-    if (mode || !ok || document.hidden || (kind !== 'sensor' && !allowed))
+    if (mode || !ok || document.hidden || (kind === 'camera' && !allowed))
       return;
     setMode(kind);
     setStatus('Connecting…');
@@ -212,7 +212,10 @@ export default function Hardware({
             setStatus(
               'Snapshot received ' +
                 new Date().toLocaleTimeString() +
-                ' · capture time unverified' +
+                ' · gateway ' +
+                new Date(
+                  Number(res.headers.get('x-aw-captured')),
+                ).toLocaleTimeString() +
                 change(),
             );
             window.clearTimeout(timer);
@@ -279,11 +282,11 @@ export default function Hardware({
                 View room
               </button>
             )}
-            {allowed && (
+            {
               <button disabled={!ok} onClick={() => void start('pattern')}>
                 Simulate room display
               </button>
-            )}
+            }
             <button disabled={!ok} onClick={() => void start('sensor')}>
               Pair heart rate sensor
             </button>

@@ -16,7 +16,7 @@ export default async function AdminPage({
       </main>
     );
   const grant = access(owner.userId);
-  if (!grant || !['demo', 'clinic', 'doctor', 'billing'].includes(grant.role))
+  if (!grant || !['assistant','desk','demo', 'clinic', 'doctor', 'billing'].includes(grant.role))
     return <main>Clinic access required.</main>;
   const { patient } = await searchParams;
   return (

@@ -1,3 +1,4 @@
+import { connections } from './tenovi';
 import type { sampleDevices } from '@/lib/tenovi-measurements.mjs';
 import { env } from 'cloudflare:workers';
 import { DEMO_PATIENTS, emptyIntake } from '@/lib/clinical-intake.mjs';
@@ -113,7 +114,7 @@ type Chart = ReturnType<typeof emptyIntake> & {
 export async function board(g: Grant): Promise<Board> {
   await seed(g.owner);
   const d = db(),
-    clinic = g.role === 'clinic',
+    clinic = ['clinic', 'assistant', 'desk'].includes(g.role),
     bill = g.role === 'billing',
     owner = g.owner;
   const scope = clinic
@@ -160,7 +161,8 @@ export async function board(g: Grant): Promise<Board> {
     .filter((r) => !bill && (!clinic || g.rooms.includes(r.room)))
     .map((r) => {
       const a = assignments.find((x) => x.room === r.room);
-      const allowed = g.rooms.includes(r.room) && !bill;
+      const allowed =
+        g.rooms.includes(r.room) && ['clinic', 'doctor'].includes(g.role);
       return {
         ...r,
         allowed,
@@ -224,6 +226,7 @@ export async function board(g: Grant): Promise<Board> {
     return {
       patient: a.patient,
       room: a.room,
+      canSync: g.role === 'doctor' && connections(owner, a).length > 0,
       name: chart.alias,
       version: a.version,
       revision: a.revision ?? 0,
@@ -287,22 +290,42 @@ export async function board(g: Grant): Promise<Board> {
   );
   return {
     site: visibleRooms[0]?.site ?? site,
-    rooms: visibleRooms,
-    people: bill
-      ? people
-          .filter((p) => {
-            const packet = p.events[0];
-            return (
-              packet?.kind === 'handoff' &&
-              packet.revision === p.revision &&
-              !!p.handoff &&
-              !!p.policy &&
-              !p.pending &&
-              !p.held
-            );
-          })
-          .map((p) => ({ ...p, events: p.events.slice(0, 1) }))
-      : people,
+    rooms: ['assistant', 'desk'].includes(g.role) ? [] : visibleRooms,
+    people: ['desk', 'assistant'].includes(g.role)
+      ? people.map(
+          (p) =>
+            ({
+              name: p.name,
+              room: p.room,
+              patient: p.patient,
+              followup: (
+                JSON.parse(
+                  String(
+                    assignments.find((x) => x.patient === p.patient)?.record ??
+                      '{}',
+                  ),
+                ) as Chart
+              ).followupDate,
+              ...(g.role === 'assistant'
+                ? { held: p.held, pending: p.pending, approved: p.approved }
+                : {}),
+            }) as Person,
+        )
+      : bill
+        ? people
+            .filter((p) => {
+              const packet = p.events[0];
+              return (
+                packet?.kind === 'handoff' &&
+                packet.revision === p.revision &&
+                !!p.handoff &&
+                !!p.policy &&
+                !p.pending &&
+                !p.held
+              );
+            })
+            .map((p) => ({ ...p, events: p.events.slice(0, 1) }))
+        : people,
     role: g.role,
   };
 }

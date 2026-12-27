@@ -20,7 +20,7 @@ async function handle(request: Request) {
   if (!id)
     return Response.json({ error: 'Sign in required.' }, { status: 401 });
   const grant = access(id);
-  if (!grant || grant.role==='billing' || grant.role==='clinic') return deny();
+  if (!grant || ['desk','assistant'].includes(grant.role) || grant.role==='billing' || grant.role==='clinic') return deny();
   const handlers = createCaseHandlers(
     db,
     () => grant.owner,

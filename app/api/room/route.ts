@@ -50,6 +50,9 @@ export async function POST(request: Request) {
       !res.body
     )
       return error(502);
+    const stamp = Number(res.headers.get('x-aw-captured'));
+    if (!Number.isSafeInteger(stamp) || Math.abs(Date.now() - stamp) > 7500)
+      return error(502);
     const reader = res.body.getReader(),
       bytes = new Uint8Array(2000000);
     let length = 0;
@@ -85,10 +88,18 @@ export async function POST(request: Request) {
         current.version,
       )
       .run();
-    if (result.meta.changes !== 1 || Date.parse(source.until) <= Date.now())
+    if (
+      Math.abs(Date.now() - stamp) > 7500 ||
+      result.meta.changes !== 1 ||
+      Date.parse(source.until) <= Date.now()
+    )
       return error(403);
     return new Response(bytes.slice(0, length), {
-      headers: { ...headers, 'Content-Type': 'image/jpeg' },
+      headers: {
+        ...headers,
+        'Content-Type': 'image/jpeg',
+        'X-AW-Captured': String(stamp),
+      },
     });
   } catch {
     return error(503);

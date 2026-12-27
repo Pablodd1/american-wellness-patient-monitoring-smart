@@ -53,6 +53,7 @@ export type Person = {
   icd?: string;
   followup?: string;
   devices: Device[];
+  canSync?:boolean;
   readings: Reading[];
   events: Activity[];
   policy?: Policy;

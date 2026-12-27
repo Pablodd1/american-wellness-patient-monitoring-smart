@@ -13,6 +13,7 @@ import {
   ArrowUpRight,
   VideoOff,
 } from 'lucide-react';
+import WorkflowHelp from '../workflow-help';
 import Hardware from './hardware';
 import Preview from './preview';
 import {
@@ -271,7 +272,11 @@ function Billing({
 }
 function Trends({ p, send }: { p: Person; send: Send }) {
   const [metric, setMetric] = useState('Blood pressure');
-  const readings = p.readings.filter((r) => r.metric === metric);
+  const [bench, switchSource] = useState(false);
+  const readings = p.readings.filter(
+    (r) =>
+      r.metric === metric && r.quality.startsWith('Tenovi bench') === bench,
+  );
   const ready =
     p.devices.length === 3 &&
     p.devices.every((d) => d.assignment_version === p.version);
@@ -283,8 +288,26 @@ function Trends({ p, send }: { p: Person; send: Send }) {
       <section className="mc-panel">
         <div className="mc-row">
           <h2>Monitoring</h2>
-          <span className="mc-chip">Simulated only</span>
+          <span className="mc-chip">
+            {bench ? 'Bench · no billing' : 'Simulated only'}
+          </span>
         </div>
+        <Tabs
+          items={['Simulated', 'Device bench']}
+          value={bench ? 'Device bench' : 'Simulated'}
+          onChange={(x) => switchSource(x === 'Device bench')}
+        />
+        {bench &&
+          (p.canSync ? (
+            <button
+              disabled={!ready || !p.approved || !p.consent}
+              onClick={() => send('sync')}
+            >
+              Sync Tenovi test devices
+            </button>
+          ) : (
+            <p>No authorized test device link for this assignment.</p>
+          ))}
         <Tabs
           items={['Blood pressure', 'Weight', 'Heart rate', 'HRV', 'Movement']}
           value={metric}
@@ -365,7 +388,12 @@ function Trends({ p, send }: { p: Person; send: Send }) {
             ) : (
               <p>No samples for this metric. Missing data stays blank.</p>
             )}
-            {!ready ? (
+            {bench ? (
+              <p>
+                Only unverified hardware test readings appear here. No billing
+                credit.
+              </p>
+            ) : !ready ? (
               <>
                 <p>Reconfirm which test devices moved with the patient.</p>
                 <button onClick={() => send('verify')}>
@@ -698,6 +726,58 @@ export default function Clinic({
         .toLowerCase()
         .includes(query.trim().toLowerCase()),
   );
+  if (role === 'desk' || role === 'assistant')
+    return (
+      <main className="ca mc">
+        <div className="ca-wrap">
+          <h1>{role === 'desk' ? 'Front desk' : 'Medical assistant'}</h1>
+          <p>Fictional room assignments · read only</p>
+          <WorkflowHelp
+            scope={role}
+            choices={[
+              {
+                label: 'All rooms',
+                terms: 'rooms|schedule|list',
+                run: () => search(''),
+              },
+              ...people.map((v) => ({
+                label: v.name,
+                terms: 'room ' + v.room,
+                run: () => search(v.name),
+              })),
+            ]}
+          />
+          <label>
+            Find patient or room
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => search(e.target.value)}
+            />
+          </label>
+          <button onClick={() => void load()}>Refresh</button>
+          <output>{notice}</output>
+          {board && !people.length && <p>No matching assignments.</p>}
+          {people.map((v) => (
+            <section key={v.patient} className="mc-panel">
+              <h2>
+                {v.name} · {place(v)}
+              </h2>
+              <p>Follow-up · {v.followup || 'Confirm with provider'}</p>
+              {role === 'assistant' && (
+                <p>
+                  {v.held
+                    ? 'Practice paused · contact provider'
+                    : !v.approved
+                      ? 'Await physician plan'
+                      : v.pending + ' reviews waiting'}
+                </p>
+              )}
+            </section>
+          ))}
+        </div>
+      </main>
+    );
   const queue = people
     .filter((x) => x.pending || x.held || x.events.some((e) => isOpen(x, e)))
     .sort((a, b) => Number(b.held) - Number(a.held));
@@ -797,6 +877,36 @@ export default function Clinic({
               />
             )}
           </>
+        )}
+        {board && !busy && (
+          <WorkflowHelp
+            key={section + selected}
+            scope={role + selected}
+            choices={[
+              ...(bill
+                ? ['Patients']
+                : ['Cameras', 'Patients', 'Review queue', 'Local equipment']
+              ).map((label) => ({ label, run: () => go(label) })),
+              ...(p && provider
+                ? [
+                    'Overview',
+                    'Camera',
+                    'Monitoring',
+                    'Visit & note',
+                    'Reminders',
+                    'Location',
+                    'Billing',
+                  ].map((label) => ({ label, run: () => setTab(label) }))
+                : []),
+              ...(!p
+                ? people.map((v) => ({
+                    label: v.name,
+                    terms: v.room ? 'room ' + v.room : '',
+                    run: () => open(v, clinic ? 'Camera' : 'Overview'),
+                  }))
+                : []),
+            ]}
+          />
         )}
         <output aria-live="polite">{busy ? 'Saving…' : notice}</output>
         {board && (
@@ -1040,7 +1150,7 @@ export default function Clinic({
                           </div>
                           <p>
                             Follow-up · {p.followup || 'Unscheduled'} ·{' '}
-                            {p.readings.length} simulated readings
+                            {p.readings.length} test readings
                           </p>
                         </section>
                         <section className="mc-panel">

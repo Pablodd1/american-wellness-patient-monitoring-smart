@@ -1,3 +1,4 @@
+import { fetchBench } from './tenovi';
 import { access } from '../../access';
 import { board, db } from './storage';
 import { programs, payers, settings, floridaReview } from '@/lib/fl-review';
@@ -19,7 +20,10 @@ const fail = (error: string, status = 422) => reply({ error }, status);
 const denied = () => fail('Assigned staff access required.', 403);
 function identity(request: Request) {
   const g = access(request.headers.get('oai-authenticated-user-id'));
-  return g && ['clinic', 'doctor', 'demo', 'billing'].includes(g.role)
+  return g &&
+    ['desk', 'assistant', 'clinic', 'doctor', 'demo', 'billing'].includes(
+      g.role,
+    )
     ? g
     : null;
 }
@@ -30,7 +34,8 @@ export async function GET(request: Request) {
     const packet = new URL(request.url).searchParams.get('packet');
     const state = await board(g);
     if (packet === null) return reply(state);
-    if (g.role === 'clinic' || !packet) return denied();
+    if (['clinic', 'assistant', 'desk'].includes(g.role) || !packet)
+      return denied();
     const p = state.people.find(
       (person) =>
         person.events.find((e) =>
@@ -87,7 +92,7 @@ export async function POST(request: Request) {
   const g = identity(request);
   if (
     !g ||
-    g.role === 'clinic' ||
+    ['clinic', 'assistant', 'desk'].includes(g.role) ||
     request.headers.get('origin') !== new URL(request.url).origin
   )
     return denied();
@@ -128,7 +133,69 @@ export async function POST(request: Request) {
       ' EXISTS (SELECT 1 FROM monitor_events WHERE owner=? AND event=?)';
     const data: Record<string, unknown> = {};
     const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
-    if (kind === 'transfer') {
+    if (kind === 'sync') {
+      if (
+        g.role !== 'doctor' ||
+        !p.consent ||
+        !p.approved ||
+        p.devices.length !== 3 ||
+        p.devices.some((x) => x.assignment_version !== p.version)
+      )
+        return denied();
+      let measurements;
+      try {
+        measurements = await fetchBench(owner, p, now);
+      } catch {
+        return fail(
+          'Device sync unavailable. Check bench assignment, credentials, data format and date range.',
+          502,
+        );
+      }
+      const fresh: typeof measurements = [];
+      for (const row of measurements) {
+        if (fresh.some((x) => x.source === row.source))
+          return fail('Ambiguous duplicate. Review source data.');
+        const seen = await d
+          .prepare(
+            'SELECT patient,value FROM monitor_observations WHERE owner=? AND source_key=?',
+          )
+          .bind(owner, row.source)
+          .first<{ patient: string; value: string }>();
+        if (seen) {
+          if (seen.patient !== patient || seen.value !== row.value)
+            return conflict();
+          continue;
+        }
+        fresh.push(row);
+        later.push(
+          d
+            .prepare(
+              'INSERT INTO monitor_observations(owner,patient,equipment,event,source_key,metric,value,unit,observed,received,quality) SELECT ?,?,?,?,?,?,?,?,?,?,? WHERE' +
+                guard,
+            )
+            .bind(
+              owner,
+              patient,
+              row.device,
+              id,
+              row.source,
+              row.metric,
+              row.value,
+              row.unit,
+              row.observed,
+              now,
+              'Tenovi bench · unverified',
+              owner,
+              id,
+            ),
+        );
+      }
+      if (!fresh.length)
+        return fail('No new eligible test readings. History unchanged.');
+      data.summary =
+        fresh.length + ' new Tenovi bench readings · excluded from billing';
+      data.claimEnabled = false;
+    } else if (kind === 'transfer') {
       const room = body.room;
       if (
         room === p.room ||

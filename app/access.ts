@@ -1,6 +1,8 @@
 import { env } from 'cloudflare:workers';
 import { isTestPatient } from '@/lib/clinical-intake.mjs';
 export type Role =
+  | 'assistant'
+  | 'desk'
   | 'clinic'
   | 'doctor'
   | 'patient'
@@ -26,9 +28,15 @@ export function access(id: string | null): Grant | null {
     const a = matches[0];
     if (
       matches.length !== 1 ||
-      !['clinic', 'doctor', 'patient', 'caregiver', 'billing'].includes(
-        a.role,
-      ) ||
+      ![
+        'assistant',
+        'desk',
+        'clinic',
+        'doctor',
+        'patient',
+        'caregiver',
+        'billing',
+      ].includes(a.role) ||
       typeof roster.owner !== 'string' ||
       !roster.owner.trim()
     )

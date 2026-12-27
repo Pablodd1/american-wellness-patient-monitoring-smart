@@ -27,6 +27,7 @@ import ConnectedCase from './connected-case';
 import {DEMO_PATIENTS,PLAN_OPTIONS} from '@/lib/clinical-intake.mjs';
 import {useTestCase} from './use-test-case';
 import ClinicalExplainer from './clinical-explainer';
+import WorkflowHelp from './workflow-help';
 import VoiceControls from './voice-controls';
 import { movementEvidence } from '@/lib/motion-evidence';
 import TrainingExamples from './training-examples';
@@ -527,7 +528,7 @@ export default function CareWorkspace({role='demo',initialView='provider',initia
         </Button>
       </nav>}
       {view === 'patient' && <div className="care-access-bar"><Button variant="outline" aria-pressed={es} onClick={()=>{window.speechSynthesis?.cancel();setEs(!es);}}>{es?'English':'Español · registro diario'}</Button>
-      <details><summary>{es?'Control por voz':'Voice controls · use without touching'}</summary><VoiceControls key={String(es)+String(step===4)} es={es} scope={`${view}-${step===4?'complete':'active'}`} answerDaily={(q,a)=>{
+      <details><summary>{es?'Control por voz':'Voice controls · use without touching'}</summary><p>{es?'Bienestar letra grande · Bienestar alto contraste · Bienestar pantalla normal':'Wellness bigger text · Wellness high contrast · Wellness normal display'}</p><VoiceControls display={(size,high)=>{setLarge(size);setContrast(high)}} key={String(es)+String(step===4)} es={es} scope={`${view}-${step===4?'complete':'active'}`} answerDaily={(q,a)=>{
         const key=DAILY_DOMAINS[q-1][0];
         setDailyReport(old=>({...old,[key]:DAILY_ANSWERS[a]}));
         return es?['Sin respuesta','Sin cambios','Nuevo o peor','No sé / necesito ayuda'][a]:DAILY_ANSWERS[a];
@@ -537,6 +538,7 @@ export default function CareWorkspace({role='demo',initialView='provider',initia
         <p className="care-eyebrow">DOCTOR WORKSPACE</p>
         <h1>{clinicSection === 'intake' ? 'Initial evaluation' : clinicSection === 'mission' ? 'Mission control' : testCase.record.alias} <span>{clinicSection === 'mission' ? 'Clinician & billing demonstration' : 'Live demo patient'}</span></h1>
         {clinicSection !== 'mission' && <p>{baseline ? 'Baseline reviewed' : 'Baseline needs review'} · {assigned ? plan.title : 'Plan not assigned'}</p>}
+        <WorkflowHelp scope="provider" choices={([['intake','Initial evaluation'],['mission','Mission control'],['billing','Billing handoff'],['review','Live demo review'],['tools','Tools & activity'],['system','System health'],['cognition','Cognitive assessments']] as const).map(([id,label])=>({label,run:()=>setClinicSection(id)}))}/>
         <nav className="care-clinic-nav" aria-label="Doctor workspace sections">
           {([['intake', 'Initial evaluation'], ['mission', 'Mission control'], ['cognition', 'Cognitive assessments'], ['billing', 'Billing handoff'], ['review', 'Live demo review'], ['plan', 'Legacy JSON import'], ['tools', 'Tools & activity'], ['system', 'System health']] as const).map(([id, label]) => <Button key={id} variant={clinicSection === id ? 'default' : 'outline'} aria-current={clinicSection === id ? 'page' : undefined} onClick={() => setClinicSection(id)}>{label}</Button>)}
         </nav>

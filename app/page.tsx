@@ -66,7 +66,7 @@ export default async function Home({
         assignment. <a href={chatGPTSignOutPath()}>Sign out</a>
       </main>
     );
-  if (grant.role === 'clinic'||grant.role==='billing') redirect('/admin');
+  if (['desk','assistant'].includes(grant.role)||grant.role === 'clinic'||grant.role==='billing') redirect('/admin');
   const home = grant.role === 'patient' || grant.role === 'caregiver';
   return (
     <>

@@ -29,15 +29,51 @@ type Constructor = {
 };
 export default function VoiceControls({
   scope,
+  navigate,
+  display,
   answerDaily,
   es = false,
 }: {
   scope: string;
+  display?: (large: boolean, contrast: boolean) => void;
+  navigate?: (words: string) => string;
   answerDaily: (question: number, answer: number) => string;
   es?: boolean;
 }) {
   const language = es ? 'es-ES' : 'en-US';
-  function execute(phrase: string) {
+  function execute(phrase: string, typed = false) {
+    if (navigate) {
+      const words = phrase
+        .toLowerCase()
+        .replace(/[,.!?]/g, ' ')
+        .trim();
+      if (/^(wellness +)?(voice off|stop)$/.test(words)) {
+        stop();
+        setStatus('Voice is off.');
+        return;
+      }
+      if (
+        !typed &&
+        (!/^wellness +/.test(words) || window.speechSynthesis?.speaking)
+      )
+        return;
+      setStatus(navigate(words.replace(/^wellness +/, '')));
+      return;
+    }
+    const request = phrase
+      .toLowerCase()
+      .replace(/[,.!?]/g, '')
+      .trim();
+    if (
+      display &&
+      /^(wellness (larger text|bigger text|high contrast|normal display)|bienestar (letra grande|alto contraste|pantalla normal))$/.test(
+        request,
+      )
+    ) {
+      display(!/normal/.test(request), /contrast/.test(request));
+      setStatus(es ? 'Pantalla actualizada.' : 'Display updated.');
+      return;
+    }
     const command = parseVoiceCommand(phrase, es ? 'es' : 'en');
     if (
       window.speechSynthesis?.speaking &&
@@ -57,6 +93,18 @@ export default function VoiceControls({
         );
       } else
         setStatus(es ? 'Pregunta no disponible.' : 'Question unavailable.');
+      return;
+    }
+    if (!command && !es && /^wellness\b/i.test(phrase)) {
+      setStatus(
+        /arm|body|hand|move/i.test(phrase)
+          ? 'For an assigned task, try “Wellness arm task”, “Wellness hand view” or “Wellness read task”.'
+          : /face|camera/i.test(phrase)
+            ? 'Try “Wellness face task” or “Wellness camera off”.'
+            : /help|hurt|pain|dizzy/i.test(phrase)
+              ? 'Stop and contact your care team. Say “Stop” to leave practice. No alert was sent.'
+              : 'Try “Wellness read instructions” or “Wellness repeat instruction”. No action taken.',
+      );
       return;
     }
     if (!command) {
@@ -103,6 +151,7 @@ export default function VoiceControls({
           : 'That action is not available yet. Follow the current step.',
       );
   }
+  const anchor = useRef<HTMLElement>(null);
   const [listening, setListening] = useState(false);
   const [status, setStatus] = useState(
     es
@@ -127,8 +176,14 @@ export default function VoiceControls({
         setStatus('Voice stopped when the page was hidden.');
       }
     };
+    const panel = anchor.current?.closest('details');
+    const collapse = () => {
+      if (!panel?.open) stop();
+    };
+    panel?.addEventListener('toggle', collapse);
     document.addEventListener('visibilitychange', hide);
     return () => {
+      panel?.removeEventListener('toggle', collapse);
       document.removeEventListener('visibilitychange', hide);
       stop();
     };
@@ -219,7 +274,9 @@ export default function VoiceControls({
       setStatus(
         es
           ? 'Escuchando en el dispositivo. Diga “apagar voz” para salir.'
-          : 'Listening locally. Say “Wellness read instructions”. Say “voice off” to stop listening.',
+          : navigate
+            ? 'Listening locally. Say “Wellness” before your request.'
+            : 'Listening locally. Say “Wellness read instructions”. Say “voice off” to stop listening.',
       );
     } catch (error) {
       if (ticket !== generation.current) return;
@@ -234,7 +291,11 @@ export default function VoiceControls({
     }
   }
   return (
-    <section className="care-voice" aria-label="Hands-free controls">
+    <section
+      ref={anchor}
+      className="care-voice"
+      aria-label="Hands-free controls"
+    >
       <div>
         <strong>
           {es ? 'Control por voz' : 'Hands-free controls'} ·{' '}
@@ -267,9 +328,11 @@ export default function VoiceControls({
         )}
       </div>
       <output>{status}</output>
-      <details>
+      <details open={navigate ? true : undefined}>
         <summary>{es ? 'Comandos disponibles' : 'What can I say?'}</summary>
-        {es ? (
+        {navigate ? (
+          <p>Say “voice off” to stop. Use fictional names only.</p>
+        ) : es ? (
           <>
             <p>
               Diga “Bienestar” seguido de iniciar registro, leer instrucciones,
@@ -321,7 +384,7 @@ export default function VoiceControls({
             const f = e.currentTarget;
             const phrase = new FormData(f).get('phrase');
             f.reset();
-            if (typeof phrase === 'string') execute(phrase);
+            if (typeof phrase === 'string') execute(phrase, true);
           }}
         >
           <label className="care-field">
