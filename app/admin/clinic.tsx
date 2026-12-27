@@ -2,7 +2,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import Link from 'next/link';
 import {
-  HeartPulse,
   RefreshCw,
   Camera,
   House,
@@ -13,6 +12,7 @@ import {
   ArrowUpRight,
   VideoOff,
 } from 'lucide-react';
+import RoomAlerts from './room-alerts';
 import WorkflowHelp from '../workflow-help';
 import Hardware from './hardware';
 import Preview from './preview';
@@ -786,7 +786,16 @@ export default function Clinic({
     <main className="ca mc">
       <header>
         <strong>
-          <HeartPulse /> American Wellness
+          <span
+            aria-hidden="true"
+            style={{
+              display: 'inline-block',
+              width: 54,
+              height: 34,
+              background: 'url(/aw-gold.png) center / contain no-repeat',
+            }}
+          />{' '}
+          American Wellness
         </strong>
         <span>
           {role === 'clinic'
@@ -906,6 +915,16 @@ export default function Clinic({
                   }))
                 : []),
             ]}
+          />
+        )}
+        {board && !bill && (
+          <RoomAlerts
+            people={board.people.filter(
+              (p) =>
+                role === 'demo' ||
+                board.rooms.some((r) => r.room === p.room && r.allowed),
+            )}
+            show={section === 'Cameras'}
           />
         )}
         <output aria-live="polite">{busy ? 'Saving…' : notice}</output>

@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { guideMessage } from '@/lib/guide';
 import { Button } from '@/components/ui/button';
 import { parseVoiceCommand, voiceCommands } from '@/lib/voice-commands.mjs';
 
@@ -41,6 +42,7 @@ export default function VoiceControls({
   es?: boolean;
 }) {
   const language = es ? 'es-ES' : 'en-US';
+  const context = useRef(-1);
   function execute(phrase: string, typed = false) {
     if (navigate) {
       const words = phrase
@@ -94,6 +96,22 @@ export default function VoiceControls({
       } else
         setStatus(es ? 'Pregunta no disponible.' : 'Question unavailable.');
       return;
+    }
+    if (!command && !es && (typed || /^wellness\b/i.test(phrase))) {
+      const reply = guideMessage(
+        request.replace(/^wellness +/, ''),
+        true,
+        context.current,
+      );
+      context.current = reply.index;
+      if (
+        reply.index !== -1 ||
+        typed ||
+        /emergency|911|choking|fell|urgent|chest pain|breathe/.test(request)
+      ) {
+        setStatus(reply.answer);
+        return;
+      }
     }
     if (!command && !es && /^wellness\b/i.test(phrase)) {
       setStatus(
@@ -388,8 +406,8 @@ export default function VoiceControls({
           }}
         >
           <label className="care-field">
-            {es ? 'Escriba un comando' : 'Type a command'}
-            <input name="phrase" autoComplete="off" maxLength={60} required />
+            {es ? 'Escriba un comando' : 'Ask a question or type a command'}
+            <input name="phrase" autoComplete="off" maxLength={160} required />
           </label>
           <Button type="submit">{es ? 'Ejecutar' : 'Run command'}</Button>
         </form>

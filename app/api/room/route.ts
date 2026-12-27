@@ -94,11 +94,36 @@ export async function POST(request: Request) {
       Date.parse(source.until) <= Date.now()
     )
       return error(403);
+    const count = res.headers.get('x-aw-people');
+    if (!count || !['0', '1', '2'].includes(count)) return error(502);
+    if (count !== '1') {
+      await db()
+        .prepare(
+          `INSERT OR IGNORE INTO room_reviews(id,patient,owner,room,version,source,reason,opened,created_by) SELECT ?,patient,owner,room,version,'Gateway',?,?,? FROM monitor_assignments WHERE owner=? AND room=? AND version=? AND patient=?`,
+        )
+        .bind(
+          crypto.randomUUID(),
+          count === '0' ? 'No detection' : 'Multiple detections',
+          new Date().toISOString(),
+          g.subject,
+          g.owner,
+          room,
+          current.version,
+          current.patient,
+        )
+        .run();
+    }
+    if (
+      Date.parse(source.until) <= Date.now() ||
+      Math.abs(Date.now() - stamp) > 7500
+    )
+      return error(403);
     return new Response(bytes.slice(0, length), {
       headers: {
         ...headers,
         'Content-Type': 'image/jpeg',
         'X-AW-Captured': String(stamp),
+        'X-AW-People': count,
       },
     });
   } catch {

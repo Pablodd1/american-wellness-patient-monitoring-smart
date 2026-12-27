@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import {
   sqliteTable,
   text,
@@ -137,4 +138,27 @@ export const technicalIncidents = sqliteTable(
     updatedAt: integer('updated_at').notNull(),
   },
   (table) => [primaryKey({ columns: [table.ownerId, table.code] })],
+);
+export const roomReviews = sqliteTable(
+  'room_reviews',
+  {
+    patient: text('patient').notNull(),
+    id: text('id').primaryKey(),
+    owner: text('owner').notNull(),
+    room: integer('room').notNull(),
+    version: integer('version').notNull(),
+    source: text('source').notNull(),
+    reason: text('reason').notNull(),
+    opened: text('opened').notNull(),
+    createdBy: text('created_by').notNull(),
+    accepted: text('accepted'),
+    responder: text('responder'),
+    closed: text('closed'),
+    closer: text('closer'),
+  },
+  (t) => [
+    uniqueIndex('one_open_room_review')
+      .on(t.owner, t.patient, t.room, t.version, t.source, t.reason)
+      .where(sql`${t.closed} IS NULL`),
+  ],
 );

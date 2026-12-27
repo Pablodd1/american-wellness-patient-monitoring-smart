@@ -210,7 +210,13 @@ export default function Hardware({
             ctx?.drawImage(bitmap, (640 - w) / 2, (360 - h) / 2, w, h);
             bitmap.close();
             setStatus(
-              'Snapshot received ' +
+              'YOLOX · ' +
+                ({
+                  '0': 'No detection · check view',
+                  '1': 'One detection',
+                  '2': 'Multiple detections · check view',
+                }[res.headers.get('x-aw-people') ?? ''] ?? 'Unknown') +
+                ' · Snapshot received ' +
                 new Date().toLocaleTimeString() +
                 ' · gateway ' +
                 new Date(
@@ -309,7 +315,8 @@ export default function Hardware({
       {(mode === 'camera' || mode === 'pattern') && (
         <p>
           Scene change compares brightness between snapshots. Lighting and
-          camera shifts count too. No person, fall or vital sign detection.
+          camera shifts count too. YOLOX checks gateway snapshots only while
+          viewing. No fall or vital sign detection.
         </p>
       )}
     </section>

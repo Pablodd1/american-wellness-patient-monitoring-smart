@@ -12,6 +12,33 @@ os.environ["OPENCV_FFMPEG_CAPTURE_OPTIONS"] = "rtsp_transport;tcp"
 os.environ["OPENCV_LOG_LEVEL"] = "SILENT"
 import cv2
 import mediapipe as mp
+import numpy as np
+
+weights = Path(__file__).resolve().parents[1] / "artifacts/yolox.onnx"
+if hashlib.sha256(weights.read_bytes()).hexdigest() != "c5c2d13e59ae883e6af3b45daea64af4833a4951c92d116ec270d9ddbe998063":
+    sys.exit("Unexpected YOLOX model")
+net = cv2.dnn.readNetFromONNX(str(weights))
+anchors = np.array([(x,y,s) for s in (8,16,32) for y in range(640//s)
+                    for x in range(640//s)], dtype=np.float32)
+
+def people(frame):
+    h,w = frame.shape[:2]
+    ratio = 640/max(h,w)
+    ph,pw = int(h*ratio),int(w*ratio)
+    padded = np.full((640,640,3),114,np.uint8)
+    padded[:ph,:pw] = cv2.resize(frame,(pw,ph))
+    net.setInput(cv2.dnn.blobFromImage(padded,swapRB=True))
+    pred = net.forward().reshape(-1,85)
+    if len(pred) != len(anchors) or not np.isfinite(pred).all():
+        raise ValueError()
+    scores = pred[:,4]*pred[:,5]
+    mask = (scores > .5) & (pred[:,5:].argmax(axis=1)==0)
+    p,a = pred[mask],anchors[mask]
+    center = (p[:,:2]+a[:,:2])*a[:,2:]/ratio
+    size = np.exp(p[:,2:4])*a[:,2:]/ratio
+    boxes = np.column_stack((center-size/2,size)).tolist()
+    return [tuple(map(round,boxes[i])) for i in cv2.dnn.NMSBoxes(boxes,scores[mask].tolist(),.5,.45)]
+
 
 model = Path(__file__).resolve().parents[1] / "public/vision/pose_landmarker_lite.task"
 if hashlib.sha256(model.read_bytes()).hexdigest() != "59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a":
@@ -54,11 +81,14 @@ def capture():
     scale = min(960/w, 720/h)
     frame = cv2.resize(frame, (int(w*scale), int(h*scale)))
     h, w = frame.shape[:2]
+    boxes = people(frame)
     result = detector.detect(mp.Image(image_format=mp.ImageFormat.SRGB,
         data=cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)))
     poses = result.pose_landmarks
     status = "No pose" if not poses else "Multiple poses - tracking paused"
-    if len(poses) == 1:
+    if len(boxes) != 1:
+        status = "Tracking paused"
+    elif len(poses) == 1:
         pts = {i:(int(p.x*w),int(p.y*h)) for i,p in enumerate(poses[0])
                if p.visibility >= .65 and p.presence >= .65 and 0 <= p.x < 1 and 0 <= p.y < 1}
         status = "Partial view"
@@ -69,13 +99,15 @@ def capture():
                     cv2.line(frame,pts[a],pts[b],(80,255,150),3)
                     for i in (a,b):
                         cv2.circle(frame,pts[i],5,(0,180,255),-1)
-    label = ("FIXTURE" if fixture else "BENCH") + " | " + status
+    for x,y,bw,bh in boxes:
+        cv2.rectangle(frame,(x,y),(x+bw,y+bh),(50,190,255),2)
+    label = ("FIXTURE" if fixture else "BENCH") + f" | YOLOX {len(boxes)} | " + status
     cv2.rectangle(frame,(0,0),(w,32),(35,35,35),-1)
     cv2.putText(frame,label,(8,22),cv2.FONT_HERSHEY_SIMPLEX,.52,(255,255,255),1,cv2.LINE_AA)
     ok, data = cv2.imencode(".jpg",frame,[cv2.IMWRITE_JPEG_QUALITY,82])
     if not ok or data.size > 2000000:
         raise ValueError()
-    return data.tobytes(), captured, label
+    return data.tobytes(), captured, label, min(len(boxes),2)
 
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *_):
@@ -88,8 +120,9 @@ class Handler(BaseHTTPRequestHandler):
         if not lock.acquire(False):
             return self.send_error(429)
         try:
-            data, stamp, label = capture()
+            data, stamp, label, count = capture()
             self.send_response(200)
+            self.send_header("X-AW-People",str(count))
             self.send_header("Content-Type","image/jpeg")
             self.send_header("Cache-Control","private, no-store")
             self.send_header("X-AW-Captured",str(stamp))

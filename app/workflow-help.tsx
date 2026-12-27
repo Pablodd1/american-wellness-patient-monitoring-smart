@@ -1,5 +1,6 @@
 'use client';
-import { useState } from 'react';
+import { guideMessage } from '@/lib/guide';
+import { useRef, useState } from 'react';
 import VoiceControls from './voice-controls';
 
 type Choice = { label: string; run: () => void; terms?: string };
@@ -39,18 +40,26 @@ export default function WorkflowHelp({
 }) {
   const [options, set] = useState<string[]>([]);
   const [large, enlarge] = useState(false);
+  const memory = useRef(-1);
+  const [log, record] = useState<{ q: string; a: string }[]>([]);
   function guide(words: string) {
     const q = clean(words);
+    const message = guideMessage(q, false, memory.current);
+    memory.current = message.index;
+    const restricted = scope === 'desk' || scope === 'assistant';
+    const answer = restricted
+      ? 'This view is read only. Search by fictional name or room number. Ask the assigned clinician for chart review.'
+      : message.answer;
+    record((prev) => [...prev.slice(-2), { q: words, a: answer }]);
     const hits = choices.filter((c) =>
       [c.label, ...(c.terms ?? topics[c.label] ?? '').split('|')].some(
         (t) => t && (' ' + q + ' ').includes(' ' + clean(t) + ' '),
       ),
     );
-    const found = hits.length ? hits : choices;
+    const related = choices.filter((c) => message.labels.includes(c.label));
+    const found = hits.length ? hits : related.length ? related : choices;
     set(found.map((x) => x.label));
-    return hits.length
-      ? 'Choose a destination below. No changes made.'
-      : 'Try one of these destinations or ask a colleague. No changes made.';
+    return 'Guidance only · no changes made.';
   }
   return (
     <section
@@ -65,12 +74,12 @@ export default function WorkflowHelp({
     >
       <details>
         <summary style={{ cursor: 'pointer', fontSize: 18, fontWeight: 700 }}>
-          Find a task · voice or text
+          Wellness assistant · voice or text
         </summary>
         <p>
           Ask in your own words. Say “Wellness, who needs attention?” Then say
-          “Wellness, open” and the exact destination. Only navigation is
-          available.
+          “Wellness, open” and the exact destination. I explain tasks and open
+          shortcuts. Use fictional details only.
         </p>
         <button
           type="button"
@@ -79,6 +88,22 @@ export default function WorkflowHelp({
         >
           Large shortcuts
         </button>
+        <div role="log">
+          {log.map(({ q, a }, i) => (
+            <div
+              style={{
+                background: '#eef6f4',
+                padding: 12,
+                marginBlock: 8,
+                overflowWrap: 'anywhere',
+              }}
+              key={i}
+            >
+              <b>{q}</b>
+              <div>{a}</div>
+            </div>
+          ))}
+        </div>
         <VoiceControls
           scope={scope}
           answerDaily={() => ''}

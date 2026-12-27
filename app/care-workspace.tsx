@@ -499,7 +499,7 @@ export default function CareWorkspace({role='demo',initialView='provider',initia
       <header className="care-header">
         <div>
           <HeartPulse />
-          <strong>American Wellness</strong>
+          <strong><span aria-hidden="true" style={{display:'inline-block',width:44,height:28,background:'url(/aw-gold.png) center / contain no-repeat'}} /> American Wellness</strong>
         </div>
         {view==='provider' && !unsavedEvaluation && !pendingCloud && step===0 ? <Link prefetch={false} href={'/admin?patient='+encodeURIComponent(testCase.record.patientId)} style={{fontWeight:700,textDecoration:'underline'}}>Mission Control · rooms &amp; devices</Link> : <span>Patient Monitoring Smart</span>}
       </header>
@@ -528,7 +528,7 @@ export default function CareWorkspace({role='demo',initialView='provider',initia
         </Button>
       </nav>}
       {view === 'patient' && <div className="care-access-bar"><Button variant="outline" aria-pressed={es} onClick={()=>{window.speechSynthesis?.cancel();setEs(!es);}}>{es?'English':'Español · registro diario'}</Button>
-      <details><summary>{es?'Control por voz':'Voice controls · use without touching'}</summary><p>{es?'Bienestar letra grande · Bienestar alto contraste · Bienestar pantalla normal':'Wellness bigger text · Wellness high contrast · Wellness normal display'}</p><VoiceControls display={(size,high)=>{setLarge(size);setContrast(high)}} key={String(es)+String(step===4)} es={es} scope={`${view}-${step===4?'complete':'active'}`} answerDaily={(q,a)=>{
+      <details><summary>{es?'Control por voz':'Wellness assistant · voice or text'}</summary><p>{es?'Bienestar letra grande · Bienestar alto contraste · Bienestar pantalla normal':'Ask “Wellness how do I set up the camera?” · Wellness bigger text · Wellness high contrast'}</p><VoiceControls display={(size,high)=>{setLarge(size);setContrast(high)}} key={String(es)+String(step===4)} es={es} scope={`${view}-${step===4?'complete':'active'}`} answerDaily={(q,a)=>{
         const key=DAILY_DOMAINS[q-1][0];
         setDailyReport(old=>({...old,[key]:DAILY_ANSWERS[a]}));
         return es?['Sin respuesta','Sin cambios','Nuevo o peor','No sé / necesito ayuda'][a]:DAILY_ANSWERS[a];
